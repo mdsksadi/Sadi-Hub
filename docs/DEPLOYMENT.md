@@ -51,8 +51,10 @@ export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_..."
 Optional server-only configuration:
 
 ```bash
-npx wrangler secret put CONTACT_WEBHOOK_URL
+npx wrangler secret put RESEND_API_KEY
 ```
+
+`RESEND_API_KEY` makes `/api/contact` email submissions through Resend. Set `CONTACT_FROM_EMAIL` to a verified sender on your Resend domain for production; the default `onboarding@resend.dev` only delivers to the Resend account owner. `CONTACT_TO_EMAIL` overrides the recipient (default `mdsksadi2@gmail.com`), and `CONTACT_WEBHOOK_URL` remains available as a fallback when no Resend key is set.
 
 Never add `SUPABASE_SERVICE_ROLE_KEY`, database passwords, or Cloudflare API tokens to the Worker, `wrangler.jsonc`, or a `NEXT_PUBLIC_*` variable.
 
