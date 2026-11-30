@@ -19,6 +19,25 @@ export function isPublicPost(
   return Number.isFinite(published) && published <= now.getTime();
 }
 
+/** Archive is represented by either the status or the soft-delete timestamp. */
+export function isArchived(post: Pick<Post, "status" | "deleted_at">): boolean {
+  return post.deleted_at !== null || post.status === "archived";
+}
+
+/**
+ * Restoring an archived post should make it visible immediately.
+ * Drafts and scheduled posts keep their original timing when unarchived.
+ */
+export function needsFreshPublishedAt(
+  post: Pick<Post, "status" | "published_at">,
+  now: Date = new Date(),
+): boolean {
+  if (post.status !== "published") return false;
+  if (!post.published_at) return true;
+  const published = Date.parse(post.published_at);
+  return !Number.isFinite(published) || published > now.getTime();
+}
+
 export function postStatusLabel(status: PostStatus): string {
   switch (status) {
     case "draft":

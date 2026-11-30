@@ -47,7 +47,23 @@ export function formIds(formData: FormData, key: string): string[] {
     .filter((value) => /^[0-9a-f-]{36}$/i.test(value));
 }
 
-/** HTML datetime-local values are already validated by the Zod schema. */
+/**
+ * Converts an HTML datetime-local wall-clock value to UTC using the browser's
+ * offset. Without this, a local time is stored as if it were already UTC and
+ * the post disappears behind the "published_at <= now()" visibility rule.
+ */
 export function formDateTime(formData: FormData, key: string): string {
-  return formText(formData, key);
+  const value = formText(formData, key);
+  if (!value) return "";
+  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return value;
+
+  const offsetMinutes = formInteger(formData, "timezoneOffset", 0);
+  const sign = offsetMinutes <= 0 ? "+" : "-";
+  const magnitude = Math.abs(offsetMinutes);
+  const hours = String(Math.floor(magnitude / 60)).padStart(2, "0");
+  const minutes = String(magnitude % 60).padStart(2, "0");
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const parsed = new Date(`${withSeconds}${sign}${hours}:${minutes}`);
+
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
 }

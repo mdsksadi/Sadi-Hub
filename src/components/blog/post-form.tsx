@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useRef, useState, useSyncExternalStore } from "react";
 import {
   savePostAction,
   uploadBlogImageAction,
@@ -24,6 +24,10 @@ const saveInitial: FormState = { status: "idle" };
 const uploadInitial: UploadState = { status: "idle" };
 const statuses: PostStatus[] = ["draft", "scheduled", "published", "archived"];
 const selectClass = "bg-background w-full rounded-md border px-3 py-2 text-sm";
+
+const subscribeToTimezone = () => () => {};
+const getClientTimezoneOffset = () => new Date().getTimezoneOffset();
+const getServerTimezoneOffset = () => 0;
 
 /** datetime-local expects a wall-clock value, while the database stores UTC. */
 function toLocalInput(value: string | null): string {
@@ -57,6 +61,11 @@ export function PostForm({
   const [content, setContent] = useState(post?.content_md ?? "");
   const [contentEn, setContentEn] = useState(post?.content_md_en ?? "");
   const coverRef = useRef<HTMLInputElement>(null);
+  const timezoneOffset = useSyncExternalStore(
+    subscribeToTimezone,
+    getClientTimezoneOffset,
+    getServerTimezoneOffset,
+  );
   // An upload result wins over the stored path; the keys remount both inputs
   // when a new path arrives, so manual edits survive until the next upload.
   const coverPath = uploadState.path ?? post?.cover_path ?? "";
@@ -67,6 +76,7 @@ export function PostForm({
     <div className="space-y-8">
       <form action={saveAction} className="space-y-8">
         <input type="hidden" name="id" value={post?.id ?? ""} />
+        <input type="hidden" name="timezoneOffset" value={timezoneOffset} />
         <input
           key={coverPath}
           ref={coverRef}
@@ -193,7 +203,8 @@ export function PostForm({
               placeholder="blog/…"
             />
             <p className="text-muted-foreground mt-1 text-xs">
-              Set by the upload below, or paste an existing storage path.
+              Set by the upload below, or paste a storage path or an https://
+              image URL.
             </p>
           </div>
           <div>

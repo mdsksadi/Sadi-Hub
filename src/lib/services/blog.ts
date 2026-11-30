@@ -1,3 +1,4 @@
+import { needsFreshPublishedAt } from "@/lib/domain/blog";
 import { storagePathFor, PUBLIC_BUCKET } from "@/lib/supabase/storage";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -54,6 +55,8 @@ export async function savePost(
     seo_title: input.seoTitle || null,
     seo_description: input.seoDescription || null,
     is_featured: input.isFeatured,
+    // Saving any live status brings the post back; choosing Archived hides it.
+    deleted_at: input.status === "archived" ? new Date().toISOString() : null,
   };
 
   let id = input.id;
@@ -98,10 +101,46 @@ export async function softDeletePost(
   if (!supabase) throw new Error("Supabase is not configured.");
   const { error } = await supabase
     .from("posts")
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: new Date().toISOString(), status: "archived" })
     .eq("id", id)
     .eq("owner_id", ownerId);
   if (error) throw error;
+}
+
+/** Unarchives a post and makes an archived-status post published and visible. */
+export async function restorePost(
+  ownerId: string,
+  id: string,
+): Promise<SavedPost | null> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const { data: current, error: loadError } = await supabase
+    .from("posts")
+    .select("id, slug, status, published_at")
+    .eq("id", id)
+    .eq("owner_id", ownerId)
+    .maybeSingle();
+  if (loadError) throw loadError;
+  if (!current) return null;
+
+  const now = new Date();
+  const wasArchivedStatus = current.status === "archived";
+  const { data, error } = await supabase
+    .from("posts")
+    .update({
+      deleted_at: null,
+      status: wasArchivedStatus ? "published" : current.status,
+      ...(wasArchivedStatus || needsFreshPublishedAt(current, now)
+        ? { published_at: now.toISOString() }
+        : {}),
+    })
+    .eq("id", id)
+    .eq("owner_id", ownerId)
+    .select("id, slug")
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
 }
 
 export async function saveBlogCategory(

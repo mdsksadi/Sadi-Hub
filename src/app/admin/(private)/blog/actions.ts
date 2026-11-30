@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/auth/owner";
 import {
   publishDuePosts,
+  restorePost,
   saveBlogCategory,
   saveBlogTag,
   savePost,
@@ -96,6 +97,15 @@ export async function deletePostAction(formData: FormData): Promise<void> {
 
   await softDeletePost(owner.userId, parsed.data);
   refreshBlog();
+}
+
+export async function restorePostAction(formData: FormData): Promise<void> {
+  const owner = await requireOwner();
+  const parsed = z.string().uuid().safeParse(formId(formData));
+  if (!parsed.success) return;
+
+  const restored = await restorePost(owner.userId, parsed.data);
+  refreshBlog(restored?.slug);
 }
 
 export async function publishDuePostsAction(

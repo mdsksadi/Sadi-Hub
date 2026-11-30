@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   excerptFromMarkdown,
+  isArchived,
   isPublicPost,
+  needsFreshPublishedAt,
   readingMinutes,
   relatedPosts,
 } from "@/lib/domain/blog";
@@ -70,6 +72,49 @@ describe("isPublicPost", () => {
         { status: "published", published_at: FUTURE, deleted_at: null },
         NOW,
       ),
+    ).toBe(false);
+  });
+});
+
+describe("isArchived", () => {
+  it("treats either the archived status or a soft-delete timestamp as archived", () => {
+    expect(isArchived({ status: "archived", deleted_at: null })).toBe(true);
+    expect(
+      isArchived({ status: "published", deleted_at: "2026-11-27T23:00:00Z" }),
+    ).toBe(true);
+  });
+
+  it("does not report live posts as archived", () => {
+    expect(isArchived({ status: "published", deleted_at: null })).toBe(false);
+    expect(isArchived({ status: "draft", deleted_at: null })).toBe(false);
+  });
+});
+
+describe("needsFreshPublishedAt", () => {
+  it("refreshes published posts whose date is missing, invalid or in the future", () => {
+    expect(
+      needsFreshPublishedAt({ status: "published", published_at: null }, NOW),
+    ).toBe(true);
+    expect(
+      needsFreshPublishedAt(
+        { status: "published", published_at: "not-a-date" },
+        NOW,
+      ),
+    ).toBe(true);
+    expect(
+      needsFreshPublishedAt({ status: "published", published_at: FUTURE }, NOW),
+    ).toBe(true);
+  });
+
+  it("keeps a valid past publication date and leaves non-published posts alone", () => {
+    expect(
+      needsFreshPublishedAt({ status: "published", published_at: PAST }, NOW),
+    ).toBe(false);
+    expect(
+      needsFreshPublishedAt({ status: "draft", published_at: FUTURE }, NOW),
+    ).toBe(false);
+    expect(
+      needsFreshPublishedAt({ status: "scheduled", published_at: FUTURE }, NOW),
     ).toBe(false);
   });
 });

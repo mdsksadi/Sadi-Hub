@@ -9,9 +9,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireOwner } from "@/lib/auth/owner";
 import { getOwnerBlog } from "@/lib/data/blog";
-import { formatReadingTime, postStatusLabel } from "@/lib/domain/blog";
+import {
+  formatReadingTime,
+  isArchived,
+  postStatusLabel,
+} from "@/lib/domain/blog";
 import type { PostStatus } from "../../../../../types/supabase";
-import { deletePostAction } from "./actions";
+import { deletePostAction, restorePostAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -91,45 +95,77 @@ export default async function AdminBlogPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {posts.map((post) => (
-                    <tr key={post.id} className="border-b last:border-0">
-                      <td className="py-3 pr-4 font-medium">{post.title}</td>
-                      <td className="text-muted-foreground py-3 pr-4 font-mono text-xs">
-                        /{post.slug}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <Badge className={statusClass(post.status)}>
-                          {postStatusLabel(post.status)}
-                        </Badge>
-                      </td>
-                      <td className="text-muted-foreground py-3 pr-4 text-xs">
-                        {displayDate(post.published_at ?? post.scheduled_for)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex flex-wrap gap-1">
-                          {post.is_featured && <Badge>Featured</Badge>}
-                          <Badge>
-                            {formatReadingTime(post.reading_minutes)}
+                  {posts.map((post) => {
+                    const archived = isArchived(post);
+                    return (
+                      <tr key={post.id} className="border-b last:border-0">
+                        <td className="py-3 pr-4 font-medium">{post.title}</td>
+                        <td className="text-muted-foreground py-3 pr-4 font-mono text-xs">
+                          /{post.slug}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <Badge
+                            className={statusClass(
+                              archived ? "archived" : post.status,
+                            )}
+                          >
+                            {archived
+                              ? "Archived"
+                              : postStatusLabel(post.status)}
                           </Badge>
-                        </div>
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button asChild variant="outline" size="sm">
-                            <Link href={`/admin/blog/${post.id}/edit`}>
-                              Edit
-                            </Link>
-                          </Button>
-                          <form action={deletePostAction}>
-                            <input type="hidden" name="id" value={post.id} />
-                            <Button type="submit" variant="danger" size="sm">
-                              Archive
-                            </Button>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="text-muted-foreground py-3 pr-4 text-xs">
+                          {displayDate(post.published_at ?? post.scheduled_for)}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <div className="flex flex-wrap gap-1">
+                            {post.is_featured && <Badge>Featured</Badge>}
+                            <Badge>
+                              {formatReadingTime(post.reading_minutes)}
+                            </Badge>
+                          </div>
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="flex justify-end gap-2">
+                            {archived ? (
+                              <form action={restorePostAction}>
+                                <input
+                                  type="hidden"
+                                  name="id"
+                                  value={post.id}
+                                />
+                                <Button type="submit" size="sm">
+                                  Restore
+                                </Button>
+                              </form>
+                            ) : (
+                              <>
+                                <Button asChild variant="outline" size="sm">
+                                  <Link href={`/admin/blog/${post.id}/edit`}>
+                                    Edit
+                                  </Link>
+                                </Button>
+                                <form action={deletePostAction}>
+                                  <input
+                                    type="hidden"
+                                    name="id"
+                                    value={post.id}
+                                  />
+                                  <Button
+                                    type="submit"
+                                    variant="danger"
+                                    size="sm"
+                                  >
+                                    Archive
+                                  </Button>
+                                </form>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

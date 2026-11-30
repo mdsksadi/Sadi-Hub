@@ -1,5 +1,6 @@
 import { getSupabaseEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { safeExternalUrl } from "@/lib/utils";
 
 export const PUBLIC_BUCKET = "portfolio";
 export const PRIVATE_BUCKET = "documents";
@@ -8,8 +9,16 @@ export function publicObjectUrl(
   bucket: string,
   path: string | null,
 ): string | null {
+  if (!path) return null;
+
+  // The admin image field accepts a storage path or a pasted https image URL.
+  // External URLs must pass through unchanged instead of being encoded as if
+  // they were object keys in the Supabase bucket.
+  const external = safeExternalUrl(path, ["https:"]);
+  if (external) return external;
+
   const env = getSupabaseEnv();
-  if (!env || !path) return null;
+  if (!env) return null;
   return `${env.url}/storage/v1/object/public/${bucket}/${path
     .split("/")
     .map(encodeURIComponent)
