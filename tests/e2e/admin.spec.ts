@@ -32,6 +32,24 @@ test("MFA setup is not publicly accessible without a session", async ({
   await expect(page).toHaveURL(/\/admin\/login/);
 });
 
+test("writer pages require a sign-in but not MFA", async ({
+  page,
+  request,
+}) => {
+  const response = await page.goto("/blog/write");
+  await expect(page).toHaveURL(/\/blog\/login/);
+  expect(response?.status()).toBeLessThan(500);
+
+  const redirect = await request.get("/blog/write", { maxRedirects: 0 });
+  expect([302, 307]).toContain(redirect.status());
+  expect(redirect.headers()["cache-control"]).toContain("no-store");
+
+  await page.goto("/blog/signup");
+  await expect(
+    page.getByRole("heading", { name: "Write for Sadi Hub" }),
+  ).toBeVisible();
+});
+
 test("finance pages are private and never cached", async ({ request }) => {
   const paths = [
     "/admin/finance",

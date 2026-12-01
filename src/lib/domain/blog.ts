@@ -42,6 +42,8 @@ export function postStatusLabel(status: PostStatus): string {
   switch (status) {
     case "draft":
       return "Draft";
+    case "pending":
+      return "Pending review";
     case "scheduled":
       return "Scheduled";
     case "published":

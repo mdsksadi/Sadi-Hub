@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AuthorByline } from "@/components/blog/author-byline";
 import { LocalizedPost } from "@/components/blog/localized-post";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  getPublicAuthors,
   getPublishedPostBySlug,
   getPublishedSlugs,
   getRelatedPosts,
@@ -60,6 +62,7 @@ export default async function BlogPostPage({ params }: Props) {
   if (!post) notFound();
 
   const related = await getRelatedPosts(post);
+  const [author] = await getPublicAuthors([post.author_id]);
   const cover = publicObjectUrl(PUBLIC_BUCKET, post.cover_path);
   const description =
     post.seo_description ||
@@ -89,12 +92,21 @@ export default async function BlogPostPage({ params }: Props) {
       >
         <div className="space-y-3">
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            {author && (
+              <>
+                <AuthorByline author={author} />
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             {published && (
               <time dateTime={post.published_at ?? undefined}>{published}</time>
             )}
             <span aria-hidden="true">·</span>
             <span>{formatReadingTime(post.reading_minutes)}</span>
           </div>
+          {author?.headline && (
+            <p className="text-muted-foreground text-sm">{author.headline}</p>
+          )}
           {(post.blog_categories || tags.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
               {post.blog_categories && (
@@ -168,6 +180,17 @@ export default async function BlogPostPage({ params }: Props) {
             dateModified: post.updated_at,
             url,
             image: cover ?? undefined,
+            ...(author
+              ? {
+                  author: {
+                    "@type": "Person",
+                    name: author.display_name,
+                    image:
+                      publicObjectUrl(PUBLIC_BUCKET, author.avatar_path) ??
+                      undefined,
+                  },
+                }
+              : {}),
           }),
         }}
       />

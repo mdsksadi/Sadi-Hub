@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { AuthorByline } from "@/components/blog/author-byline";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getPublishedPosts } from "@/lib/data/blog";
+import { getPublicAuthors, getPublishedPosts } from "@/lib/data/blog";
 import { excerptFromMarkdown } from "@/lib/domain/blog";
 import {
   getPublicExperiences,
@@ -21,6 +22,12 @@ export default async function HomePage() {
     getPublicExperiences(),
     getPublicSkills(),
   ]);
+  const latestAuthors = await getPublicAuthors(
+    latestPosts.posts.map((post) => post.author_id),
+  );
+  const latestAuthorById = new Map(
+    latestAuthors.map((author) => [author.id, author]),
+  );
   return (
     <div className="space-y-14">
       <section className="grid gap-8 md:grid-cols-[1fr_auto] md:items-center">
@@ -69,30 +76,38 @@ export default async function HomePage() {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-3">
-            {latestPosts.posts.map((post) => (
-              <Card key={post.id}>
-                <CardHeader>
-                  <CardTitle>
-                    <Link
-                      href={`/blog/${post.slug}`}
-                      className="hover:underline"
-                    >
-                      {post.title}
-                    </Link>
-                  </CardTitle>
-                  {formatDate(post.published_at) && (
-                    <p className="text-muted-foreground text-xs">
-                      {formatDate(post.published_at)}
+            {latestPosts.posts.map((post) => {
+              const date = formatDate(post.published_at);
+              const author = latestAuthorById.get(post.author_id);
+              return (
+                <Card key={post.id}>
+                  <CardHeader>
+                    <CardTitle>
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className="hover:underline"
+                      >
+                        {post.title}
+                      </Link>
+                    </CardTitle>
+                    <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      {author && (
+                        <>
+                          <AuthorByline author={author} />
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      {date && <span>{date}</span>}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-muted-foreground text-sm">
+                      {post.excerpt || excerptFromMarkdown(post.content_md)}
                     </p>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-sm">
-                    {post.excerpt || excerptFromMarkdown(post.content_md)}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>

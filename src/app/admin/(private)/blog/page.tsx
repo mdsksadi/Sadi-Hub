@@ -7,15 +7,21 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/field";
 import { requireOwner } from "@/lib/auth/owner";
-import { getOwnerBlog } from "@/lib/data/blog";
+import { getOwnerBlog, getPublicAuthors } from "@/lib/data/blog";
 import {
   formatReadingTime,
   isArchived,
   postStatusLabel,
 } from "@/lib/domain/blog";
 import type { PostStatus } from "../../../../../types/supabase";
-import { deletePostAction, restorePostAction } from "./actions";
+import {
+  approvePostAction,
+  deletePostAction,
+  rejectPostAction,
+  restorePostAction,
+} from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -29,6 +35,8 @@ function statusClass(status: PostStatus): string {
       return "bg-primary/10 text-primary";
     case "scheduled":
       return "bg-amber-500/10 text-amber-600";
+    case "pending":
+      return "bg-amber-500/10 text-amber-700";
     case "archived":
       return "bg-muted text-muted-foreground line-through";
     default:
@@ -46,6 +54,11 @@ function displayDate(value: string | null): string {
 export default async function AdminBlogPage() {
   const owner = await requireOwner();
   const { posts, categories, tags } = await getOwnerBlog(owner.userId);
+  const pending = posts.filter((post) => post.status === "pending");
+  const authors = await getPublicAuthors([
+    ...new Set(posts.map((post) => post.author_id)),
+  ]);
+  const authorById = new Map(authors.map((author) => [author.id, author]));
 
   return (
     <div className="space-y-8">
@@ -63,6 +76,80 @@ export default async function AdminBlogPage() {
         </Button>
         <PublishDueButton />
       </div>
+
+      {pending.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              Waiting for review{" "}
+              <span className="text-muted-foreground text-sm font-normal">
+                ({pending.length})
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {pending.map((post) => {
+              const author = authorById.get(post.author_id);
+              return (
+                <div
+                  key={post.id}
+                  className="flex flex-col gap-3 border-b pb-4 last:border-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      href={`/admin/blog/${post.id}/edit`}
+                      className="font-medium hover:underline"
+                    >
+                      {post.title}
+                    </Link>
+                    <p className="text-muted-foreground text-xs">
+                      by {author?.display_name ?? "Unknown writer"} · submitted{" "}
+                      {displayDate(post.submitted_at)}
+                    </p>
+                    {post.excerpt && (
+                      <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
+                        {post.excerpt}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <form action={approvePostAction}>
+                      <input type="hidden" name="id" value={post.id} />
+                      <Button type="submit" size="sm">
+                        Approve &amp; publish
+                      </Button>
+                    </form>
+                    <form
+                      action={rejectPostAction}
+                      className="flex flex-wrap items-end gap-2"
+                    >
+                      <input type="hidden" name="id" value={post.id} />
+                      <div>
+                        <label
+                          htmlFor={`note-${post.id}`}
+                          className="text-muted-foreground mb-1 block text-xs"
+                        >
+                          Feedback (optional)
+                        </label>
+                        <Input
+                          id={`note-${post.id}`}
+                          name="note"
+                          maxLength={1000}
+                          placeholder="What should the writer change?"
+                          className="w-64"
+                        />
+                      </div>
+                      <Button type="submit" variant="outline" size="sm">
+                        Request changes
+                      </Button>
+                    </form>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -85,6 +172,7 @@ export default async function AdminBlogPage() {
                 <thead>
                   <tr className="text-muted-foreground border-b text-xs tracking-wide uppercase">
                     <th className="py-2 pr-4 font-medium">Title</th>
+                    <th className="py-2 pr-4 font-medium">Author</th>
                     <th className="py-2 pr-4 font-medium">Slug</th>
                     <th className="py-2 pr-4 font-medium">Status</th>
                     <th className="py-2 pr-4 font-medium">
@@ -100,6 +188,9 @@ export default async function AdminBlogPage() {
                     return (
                       <tr key={post.id} className="border-b last:border-0">
                         <td className="py-3 pr-4 font-medium">{post.title}</td>
+                        <td className="text-muted-foreground py-3 pr-4 text-xs">
+                          {authorById.get(post.author_id)?.display_name ?? "—"}
+                        </td>
                         <td className="text-muted-foreground py-3 pr-4 font-mono text-xs">
                           /{post.slug}
                         </td>

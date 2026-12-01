@@ -8,6 +8,7 @@ import type {
   Database,
   Post,
   PostDetail,
+  PublicAuthor,
 } from "../../../types/supabase";
 
 async function logDataError(scope: string, message: string): Promise<void> {
@@ -175,6 +176,73 @@ export async function getPublicTags(): Promise<BlogTag[]> {
     return [];
   }
   return (data ?? []) as BlogTag[];
+}
+
+/** Public byline data. The view deliberately omits email and private paths. */
+export async function getPublicAuthors(ids: string[]): Promise<PublicAuthor[]> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return [];
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("public_author_profiles_v")
+    .select("*")
+    .in("id", unique);
+  if (error) {
+    await logDataError("public_authors", error.message);
+    return [];
+  }
+  return (data ?? []) as PublicAuthor[];
+}
+
+export async function getWriterPosts(authorId: string): Promise<Post[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .eq("author_id", authorId)
+    .is("deleted_at", null)
+    .order("updated_at", { ascending: false });
+  if (error) {
+    await logDataError("writer_posts", error.message);
+    return [];
+  }
+  return (data ?? []) as Post[];
+}
+
+export async function getWriterPost(
+  authorId: string,
+  id: string,
+): Promise<Post | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .eq("id", id)
+    .eq("author_id", authorId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) await logDataError("writer_post", error.message);
+  return (data ?? null) as Post | null;
+}
+
+/** Owner moderation queue, oldest submission first. */
+export async function getPendingPosts(): Promise<Post[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .eq("status", "pending")
+    .is("deleted_at", null)
+    .order("submitted_at", { ascending: true });
+  if (error) {
+    await logDataError("pending_posts", error.message);
+    return [];
+  }
+  return (data ?? []) as Post[];
 }
 
 /** Tag links for a page of published posts; RLS hides links to drafts. */

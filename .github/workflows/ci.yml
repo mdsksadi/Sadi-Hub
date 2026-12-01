@@ -189,7 +189,8 @@ jobs:
             end if;
 
             foreach v in array array[
-              'public_profiles_v', 'account_balances_v', 'monthly_cashflow_v',
+              'public_profiles_v', 'public_author_profiles_v',
+              'account_balances_v', 'monthly_cashflow_v',
               'loans_given_status_v', 'loans_taken_status_v',
               'contact_lending_summary_v', 'contact_donation_summary_v'
             ]
@@ -203,7 +204,8 @@ jobs:
             end loop;
 
             foreach f in array array[
-              'is_owner', 'require_owner', 'get_resume_path',
+              'is_owner', 'is_writer', 'site_owner_id',
+              'ensure_writer_profile', 'require_owner', 'get_resume_path',
               'publish_scheduled_posts', 'resolve_reporting_rate',
               'record_ledger_movement', 'seed_finance_categories',
               'seed_donation_categories', 'create_income', 'create_expense',

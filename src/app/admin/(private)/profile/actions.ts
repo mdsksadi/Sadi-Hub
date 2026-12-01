@@ -23,9 +23,13 @@ function refreshPublicPages() {
     "/experience",
     "/education",
     "/skills",
+    "/blog",
+    "/rss.xml",
+    "/sitemap.xml",
   ]) {
     revalidatePath(path);
   }
+  revalidatePath("/blog/[slug]", "page");
 }
 
 export async function updateProfile(
@@ -135,6 +139,12 @@ export async function uploadAvatar(
   if (!supabase)
     return { status: "error", message: "Storage is not configured." };
 
+  const { data: current } = await supabase
+    .from("profiles")
+    .select("avatar_path")
+    .eq("id", owner.userId)
+    .maybeSingle();
+
   const path = storagePathFor(owner.userId, `avatar-${file.name}`);
   const { error: uploadError } = await supabase.storage
     .from(PUBLIC_BUCKET)
@@ -149,6 +159,10 @@ export async function uploadAvatar(
   if (updateError) {
     await supabase.storage.from(PUBLIC_BUCKET).remove([path]);
     return { status: "error", message: "Could not link the uploaded avatar." };
+  }
+
+  if (current?.avatar_path && current.avatar_path !== path) {
+    await supabase.storage.from(PUBLIC_BUCKET).remove([current.avatar_path]);
   }
   refreshPublicPages();
   revalidatePath("/admin/profile");

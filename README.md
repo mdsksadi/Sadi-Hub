@@ -1,6 +1,6 @@
 # Sadi Hub
 
-A single-owner personal hub built as a modular Next.js 16 application and deployed to Cloudflare Workers with `@opennextjs/cloudflare`. Supabase provides Postgres, Auth (email + TOTP MFA), and Storage.
+A single-owner personal hub built as a modular Next.js 16 application and deployed to Cloudflare Workers with `@opennextjs/cloudflare`. Supabase provides Postgres, Auth (email + TOTP MFA), and Storage. Guest writers can create their own accounts, write posts under their own name and photo, and submit them for the owner's approval.
 
 ## Implementation status
 
@@ -14,6 +14,7 @@ This repository implements **all phases (0–8) of [`docs/PLAN.md`](docs/PLAN.md
 - [x] Public navigation: Home, Blog, About (portfolio hub with Experience, Education, Skills, Projects + detail, Resume), Contact
 - [x] Admin dashboard, profile editing, uploads, MFA enrollment, portfolio CRUD
 - [x] Blog CMS: markdown editor, categories, tags, search, draft/publish/schedule, RSS and sitemap
+- [x] Guest writer accounts: signup/login, own name and photo, cover uploads, owner approval queue
 - [x] Finance core: accounts, categories, append-only ledger, income/expense/transfer RPCs, exchange-rate snapshots, balance and cashflow views
 - [x] Lending and borrowing: contacts, loans, repayments, overpayment guards and status views
 - [x] Donations: immutable records, corrections, recipient summaries and finance reports
@@ -116,9 +117,11 @@ About portfolio hub: `/about` sections `#experience`, `#education`, `#skills`, `
 
 Private/setup: `/admin/login`, `/mfa/setup`, `/admin/dashboard`, `/admin/profile`, `/admin/portfolio`, `/admin/blog`, `/admin/finance` (plus `accounts`, `categories`, `transactions`, `transfers`, `contacts`, `lending`, `borrowing`, `donations`, `reports`, `rates`), `/admin/property`, `/admin/property/[id]`, `/admin/documents`, `/admin/audit-logs`, `/admin/settings`.
 
+Writer accounts: `/blog/signup`, `/blog/login`, `/blog/account` and `/blog/write` (dashboard, new post and per-post editing). Writer pages require a signed-in account but not MFA. Submitted posts stay hidden until the owner approves them from `/admin/blog`.
+
 Exports: `/api/exports/csv?resource=ledger` (allow-listed ledger/loan/donation/property/document views) and `/api/exports/pdf?report=monthly|yearly`. Private document downloads go through `/api/documents/[id]`, which mints a short-lived signed URL after an owner check.
 
-Admin and setup responses are explicitly `private, no-store`, including redirects and auth-refresh responses. The proxy also checks `Origin`/`Sec-Fetch-Site` on mutations, applies security headers, and rate-limits login, MFA setup, and contact submissions using `RATE_LIMIT_KV`. Production fails closed if that binding is missing. In `next dev`, an in-memory fallback is used; it is per-isolate and not safe for multiple Workers.
+Admin and setup responses are explicitly `private, no-store`, including redirects and auth-refresh responses. The proxy also checks `Origin`/`Sec-Fetch-Site` on mutations, applies security headers, and rate-limits login, writer signup/login, MFA setup, and contact submissions using `RATE_LIMIT_KV`. Production fails closed if that binding is missing. In `next dev`, an in-memory fallback is used; it is per-isolate and not safe for multiple Workers.
 
 ## Content and files
 
@@ -126,7 +129,8 @@ Admin and setup responses are explicitly `private, no-store`, including redirect
 - Portfolio CRUD for projects, experience, education, skills, certifications, and social links lives at `/admin/portfolio`.
 - Every portfolio table has `is_published`, `sort_order`, and (except social links) `deleted_at`. Only published, non-archived rows are publicly visible.
 - Avatars and project images use the public `portfolio` bucket. Resume PDFs use the private `documents` bucket and are streamed through `/api/resume` so raw storage URLs are not rendered into public HTML.
-- Markdown is sanitized with `rehype-sanitize` before rendering. Draft and future-scheduled posts are invisible publicly; due scheduled posts can be published from `/admin/blog`.
+- Markdown is sanitized with `rehype-sanitize` before rendering. Draft, pending and future-scheduled posts are invisible publicly; due scheduled posts can be published from `/admin/blog`.
+- Guest writers sign up at `/blog/signup` and write at `/blog/write`. Their posts keep the owner as the tenant while `author_id` records the writer, so the owner can moderate every submission without losing the writer's byline. Writers can only create or edit drafts and pending posts; only the owner can publish. Names and photos are shown from `public_author_profiles_v`, which omits emails and private fields.
 - Every cash movement is written by an atomic `SECURITY INVOKER` RPC into the append-only `financial_transactions` ledger. The owner cannot update or delete ledger, donation, or repayment rows through PostgREST.
 - Accounts keep their original currency. Consolidated figures use snapshotted `exchange_rates` and are labelled as translated; EUR and BDT are never summed directly. If no rate covers a date, the mutation fails until a rate is added under `/admin/finance/rates`.
 - Lending/borrowing repayments check the remaining principal with row locks plus a database trigger. Donations are immutable; corrections create separate ledger rows.
@@ -152,6 +156,7 @@ Local Supabase and RLS integration tests require Docker. The migration smoke tes
 - The public profile view exposes only presentation fields. Internal profile fields remain private.
 - Ownership totals are enforced by a deferred constraint trigger checked at transaction commit; this allows the full owner roster to be replaced atomically through `add_property_owner()`.
 - Contact submissions are emailed through Resend when `RESEND_API_KEY` is set, else forwarded to an optional webhook; with neither, only redacted delivery metadata is logged, because the Phase 2 contact design never persisted public submissions.
+- Writer accounts reuse Supabase Auth. The database only creates writer profiles through the caller-scoped `ensure_writer_profile()` RPC, so public signup cannot mint an owner. The owner's role and tenant field are unchanged.
 - The plan suggests Recharts. Charts are server-rendered bars to avoid client bundle weight; scheduled posts are now published by a GitHub cron calling a service-role-only RPC, with manual publishing still available at `/admin/blog`.
 - Financial RPCs are `SECURITY INVOKER` as the plan requires; therefore insert privileges on append-only tables are granted to `authenticated` for the RPC call, while UPDATE/DELETE remain ungranted and triggers/views enforce the business invariants.
 - Backups and the scheduled publisher use `service_role` from GitHub Secrets only. It is never used by the Worker runtime or any client bundle, and the cron RPC re-checks the service-role JWT claim.

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { AuthorByline } from "@/components/blog/author-byline";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/field";
 import {
+  getPublicAuthors,
   getPublicCategories,
   getPublicTagLinks,
   getPublicTags,
@@ -103,6 +105,8 @@ export default async function BlogPage({
   ]);
 
   const tagLinks = await getPublicTagLinks(posts.map((post) => post.id));
+  const authors = await getPublicAuthors(posts.map((post) => post.author_id));
+  const authorById = new Map(authors.map((author) => [author.id, author]));
   const tagsByPost = tagsForPosts(tagLinks, allTags);
   const categoriesById = new Map(categories.map((item) => [item.id, item]));
   const pageCount = Math.max(1, Math.ceil(total / (pageSize || PAGE_SIZE)));
@@ -118,6 +122,9 @@ export default async function BlogPage({
           <p className="text-muted-foreground mt-2">
             Notes on building, learning and everything in between.
           </p>
+          <Button asChild variant="outline" size="sm" className="mt-3">
+            <Link href="/blog/write">Write for the blog</Link>
+          </Button>
         </div>
       </header>
 
@@ -199,6 +206,7 @@ export default async function BlogPage({
               const excerpt =
                 post.excerpt?.trim() || excerptFromMarkdown(post.content_md);
               const published = formatDate(post.published_at);
+              const author = authorById.get(post.author_id);
 
               return (
                 <Card key={post.id} className="overflow-hidden">
@@ -222,6 +230,12 @@ export default async function BlogPage({
                       </Link>
                     </CardTitle>
                     <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      {author && (
+                        <>
+                          <AuthorByline author={author} />
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       {published && (
                         <time dateTime={post.published_at ?? undefined}>
                           {published}

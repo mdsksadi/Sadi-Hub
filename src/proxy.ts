@@ -37,7 +37,19 @@ function isPrivatePath(pathname: string): boolean {
   return (
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
-    pathname === "/mfa/setup"
+    pathname === "/mfa/setup" ||
+    pathname === "/blog/login" ||
+    pathname === "/blog/signup" ||
+    isMemberPath(pathname)
+  );
+}
+
+function isMemberPath(pathname: string): boolean {
+  return (
+    pathname === "/blog/write" ||
+    pathname.startsWith("/blog/write/") ||
+    pathname === "/blog/account" ||
+    pathname.startsWith("/blog/account/")
   );
 }
 
@@ -78,6 +90,40 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  if (request.method === "POST" && pathname === "/blog/login") {
+    const { allowed } = await rateLimit(
+      `writer-login:${clientIp(request)}`,
+      8,
+      300,
+    );
+    if (!allowed) {
+      return secure(
+        NextResponse.json(
+          { error: "Too many attempts. Please try again later." },
+          { status: 429 },
+        ),
+        true,
+      );
+    }
+  }
+
+  if (request.method === "POST" && pathname === "/blog/signup") {
+    const { allowed } = await rateLimit(
+      `writer-signup:${clientIp(request)}`,
+      5,
+      3600,
+    );
+    if (!allowed) {
+      return secure(
+        NextResponse.json(
+          { error: "Too many accounts from this address. Try again later." },
+          { status: 429 },
+        ),
+        true,
+      );
+    }
+  }
+
   if (request.method === "POST" && pathname === "/mfa/setup") {
     const { allowed } = await rateLimit(`mfa:${clientIp(request)}`, 5, 300);
     if (!allowed) {
@@ -107,14 +153,18 @@ export async function proxy(request: NextRequest) {
   const guardedAdmin =
     pathname === "/admin" ||
     (pathname.startsWith("/admin/") && pathname !== "/admin/login");
+  const guardedMember = isMemberPath(pathname);
   let authRefreshed = false;
 
-  if (guardedAdmin) {
+  if (guardedAdmin || guardedMember) {
     const auth = createProxyClient(request, response);
     if (!auth) {
       const redirect = secure(
         NextResponse.redirect(
-          new URL("/admin/login?reason=config", request.url),
+          new URL(
+            guardedAdmin ? "/admin/login?reason=config" : "/blog/login",
+            request.url,
+          ),
         ),
         true,
       );
@@ -133,12 +183,25 @@ export async function proxy(request: NextRequest) {
       authenticated = false;
     }
 
-    if (!authenticated || !mfa) {
-      const reason = authenticated ? "mfa" : "unauthorized";
+    if (!authenticated) {
       const redirect = secure(
         NextResponse.redirect(
-          new URL(`/admin/login?reason=${reason}`, request.url),
+          new URL(
+            guardedAdmin
+              ? "/admin/login?reason=unauthorized"
+              : "/blog/login?reason=unauthorized",
+            request.url,
+          ),
         ),
+        true,
+      );
+      carryCookies(response, redirect);
+      return redirect;
+    }
+
+    if (guardedAdmin && !mfa) {
+      const redirect = secure(
+        NextResponse.redirect(new URL("/admin/login?reason=mfa", request.url)),
         true,
       );
       carryCookies(response, redirect);

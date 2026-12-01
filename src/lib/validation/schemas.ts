@@ -26,6 +26,20 @@ export const mfaSchema = z.object({
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
 
+/** Public writer registration. Passwords are additionally policed by Supabase. */
+export const writerSignupSchema = z
+  .object({
+    displayName: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(200),
+    password: z.string().min(12).max(200),
+    confirmPassword: z.string().max(200),
+    website: z.string().max(0), // honeypot: must stay empty
+  })
+  .refine((value) => value.password === value.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
 export const mfaEnrollSchema = z.object({
   factorId: z.string().uuid(),
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
@@ -149,7 +163,7 @@ export const postSchema = z
     excerptEn: z.string().trim().max(300).optional(),
     contentMdEn: z.string().max(100000).optional(),
     coverPath: z.string().trim().max(300),
-    status: z.enum(["draft", "scheduled", "published", "archived"]),
+    status: z.enum(["draft", "pending", "scheduled", "published", "archived"]),
     publishedAt: localDateTime,
     scheduledFor: localDateTime,
     seoTitle: z.string().trim().max(200),
@@ -175,6 +189,27 @@ export const postSchema = z
     }
   });
 
+/** A writer's own post. Publishing stays an owner-only action. */
+export const writerPostSchema = z.object({
+  id: z.string().uuid().nullable(),
+  title: z.string().trim().min(1).max(200),
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .refine(isValidSlug, "Use lowercase letters, numbers and single hyphens"),
+  excerpt: z.string().trim().max(300),
+  contentMd: z.string().max(100000),
+  coverPath: z.string().trim().max(300),
+  intent: z.enum(["draft", "submit"]),
+});
+
+export const writerProfileSchema = z.object({
+  displayName: z.string().trim().min(2).max(100),
+  headline: z.string().trim().max(200),
+  bioMd: z.string().trim().max(5000),
+});
+
 export const blogCategorySchema = z.object({
   id: z.string().uuid().nullable(),
   name: z.string().trim().min(1).max(100),
@@ -197,6 +232,8 @@ export const blogTagSchema = z.object({
 });
 
 export type PostInput = z.infer<typeof postSchema>;
+export type WriterPostInput = z.infer<typeof writerPostSchema>;
+export type WriterProfileInput = z.infer<typeof writerProfileSchema>;
 export type BlogCategoryInput = z.infer<typeof blogCategorySchema>;
 export type BlogTagInput = z.infer<typeof blogTagSchema>;
 

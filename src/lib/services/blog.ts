@@ -5,6 +5,7 @@ import type {
   BlogCategoryInput,
   BlogTagInput,
   PostInput,
+  WriterPostInput,
 } from "@/lib/validation/schemas";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -37,7 +38,6 @@ export async function savePost(
   if (!supabase) throw new Error("Supabase is not configured.");
 
   const row = {
-    author_id: ownerId,
     title: input.title,
     slug: input.slug,
     excerpt: input.excerpt || null,
@@ -57,6 +57,12 @@ export async function savePost(
     is_featured: input.isFeatured,
     // Saving any live status brings the post back; choosing Archived hides it.
     deleted_at: input.status === "archived" ? new Date().toISOString() : null,
+    // The database requires a submission timestamp whenever status is pending.
+    // The owner normally uses the review actions, but the edit form can also
+    // move a post into review manually.
+    ...(input.status === "pending"
+      ? { submitted_at: new Date().toISOString() }
+      : {}),
   };
 
   let id = input.id;
@@ -70,7 +76,7 @@ export async function savePost(
   } else {
     const { data, error } = await supabase
       .from("posts")
-      .insert({ ...row, owner_id: ownerId })
+      .insert({ ...row, owner_id: ownerId, author_id: ownerId })
       .select("id")
       .single();
     if (error) throw error;
@@ -192,7 +198,7 @@ export async function publishDuePosts(): Promise<number> {
 }
 
 export async function uploadBlogImage(
-  ownerId: string,
+  userId: string,
   file: File,
 ): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
@@ -203,7 +209,9 @@ export async function uploadBlogImage(
   }
   const supabase = await requireClient();
   if (!supabase) throw new Error("Supabase is not configured.");
-  const path = `blog/${storagePathFor(ownerId, file.name)}`;
+  // Storage policies gate writes to the caller's own top-level folder, so the
+  // upload path must start with the user id.
+  const path = storagePathFor(userId, file.name);
   const { error } = await supabase.storage
     .from(PUBLIC_BUCKET)
     .upload(path, new Uint8Array(await file.arrayBuffer()), {
@@ -212,4 +220,133 @@ export async function uploadBlogImage(
     });
   if (error) throw error;
   return path;
+}
+
+/** Creates or updates a writer's own post. Writers never set a live status. */
+export async function saveWriterPost(
+  authorId: string,
+  input: WriterPostInput,
+): Promise<SavedPost> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const submitting = input.intent === "submit";
+  const row = {
+    title: input.title,
+    slug: input.slug,
+    excerpt: input.excerpt || null,
+    content_md: input.contentMd,
+    cover_path: input.coverPath || null,
+    status: submitting ? ("pending" as const) : ("draft" as const),
+    published_at: null,
+    scheduled_for: null,
+    is_featured: false,
+    submitted_at: submitting ? new Date().toISOString() : null,
+    ...(submitting ? { reviewed_at: null, review_note: null } : {}),
+  };
+
+  if (input.id) {
+    const { data: current, error: loadError } = await supabase
+      .from("posts")
+      .select("id, status")
+      .eq("id", input.id)
+      .eq("author_id", authorId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (loadError) throw loadError;
+    if (!current) throw new Error("Post not found.");
+    if (current.status !== "draft" && current.status !== "pending") {
+      throw new Error("This post can no longer be edited.");
+    }
+
+    const { error } = await supabase
+      .from("posts")
+      .update(row)
+      .eq("id", input.id)
+      .eq("author_id", authorId);
+    if (error) throw error;
+    return { id: input.id, slug: input.slug };
+  }
+
+  const { data: ownerId, error: ownerError } =
+    await supabase.rpc("site_owner_id");
+  if (ownerError || !ownerId) {
+    throw new Error("Writer publishing is not configured.");
+  }
+
+  const { data, error } = await supabase
+    .from("posts")
+    .insert({ ...row, owner_id: ownerId, author_id: authorId })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return { id: data.id, slug: input.slug };
+}
+
+/** Drafts and submissions are disposable; published posts are owner-managed. */
+export async function deleteWriterPost(
+  authorId: string,
+  id: string,
+): Promise<void> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { error } = await supabase
+    .from("posts")
+    .delete()
+    .eq("id", id)
+    .eq("author_id", authorId)
+    .in("status", ["draft", "pending"]);
+  if (error) throw error;
+}
+
+/** Owner-only: publish a submitted post and stamp the approval. */
+export async function approvePost(
+  ownerId: string,
+  id: string,
+): Promise<SavedPost | null> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("posts")
+    .update({
+      status: "published",
+      published_at: now,
+      reviewed_at: now,
+      review_note: null,
+      deleted_at: null,
+    })
+    .eq("id", id)
+    .eq("owner_id", ownerId)
+    .eq("status", "pending")
+    .select("id, slug")
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
+}
+
+/** Owner-only: send a submitted post back to the writer as a draft. */
+export async function rejectPost(
+  ownerId: string,
+  id: string,
+  note: string,
+): Promise<SavedPost | null> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+  const { data, error } = await supabase
+    .from("posts")
+    .update({
+      status: "draft",
+      reviewed_at: new Date().toISOString(),
+      review_note: note || null,
+      published_at: null,
+      scheduled_for: null,
+    })
+    .eq("id", id)
+    .eq("owner_id", ownerId)
+    .eq("status", "pending")
+    .select("id, slug")
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
 }

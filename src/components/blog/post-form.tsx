@@ -22,7 +22,13 @@ type UploadState = FormState & { path?: string };
 
 const saveInitial: FormState = { status: "idle" };
 const uploadInitial: UploadState = { status: "idle" };
-const statuses: PostStatus[] = ["draft", "scheduled", "published", "archived"];
+const statuses: PostStatus[] = [
+  "draft",
+  "pending",
+  "scheduled",
+  "published",
+  "archived",
+];
 const selectClass = "bg-background w-full rounded-md border px-3 py-2 text-sm";
 
 const subscribeToTimezone = () => () => {};
@@ -200,7 +206,7 @@ export function PostForm({
                 if (coverRef.current)
                   coverRef.current.value = event.target.value;
               }}
-              placeholder="blog/…"
+              placeholder="Paste a storage path or https:// image URL"
             />
             <p className="text-muted-foreground mt-1 text-xs">
               Set by the upload below, or paste a storage path or an https://

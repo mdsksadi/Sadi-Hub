@@ -7,9 +7,10 @@ This guide covers the complete Phase 0–8 stack: Next.js 16 on Cloudflare Worke
 1. Create a new Supabase project.
 2. In **Authentication → Providers**, keep email enabled.
 3. In **Authentication → Settings**:
-   - Disable public signups.
+   - Enable public signups if guest writers should register themselves.
    - Set minimum password length to 12 and require mixed case plus digits.
-   - Set the site URL and redirect URLs to the deployed origin.
+   - Set the site URL to the deployed origin and add the deployed origin plus `/blog/login?reason=confirmed` to the redirect allow-list.
+   - Enable email confirmation (recommended) so a writer must confirm the address before signing in.
    - Enable TOTP MFA.
 4. Apply migrations:
 
@@ -18,12 +19,14 @@ This guide covers the complete Phase 0–8 stack: Next.js 16 on Cloudflare Worke
    npm run db:push
    ```
 
-   Alternatively paste each migration into the SQL editor in filename order: foundation, portfolio, blog, finance, lending, donations, property/documents, then reporting. Do **not** run `supabase/seed.sql` in production.
+   Alternatively paste each migration into the SQL editor in filename order: foundation, portfolio, blog, finance, lending, donations, property/documents, reporting, then writer accounts. Do **not** run `supabase/seed.sql` in production.
 
 5. Create the single owner Auth user and profile as shown in [`docs/DATABASE.md`](DATABASE.md#provisioning-a-hosted-owner). Donation categories are seeded by the profile trigger. Before recording a transaction in a currency other than the reporting currency, add an `exchange_rates` snapshot from `/admin/finance/rates` (or SQL) covering its business date; mutations fail closed rather than summing mixed currencies.
 6. Sign in at `/admin/login`; the first sign-in redirects to `/mfa/setup` to enroll a TOTP factor. Afterwards the proxy denies all `/admin/*` routes and `/mfa/setup` itself until the `aal2` claim is present. Existing factors are managed under `/admin/settings`.
-7. Add properties and their owners from `/admin/property`; the ownership roster must total exactly `100.00`. Store property deeds, khatian, maps and other PDFs under `/admin/documents`; every object is private and downloaded through a short-lived signed URL from `/api/documents/[id]`. Add dated `unit_conversions` only when an actual source factor is known; the original area unit is always preserved.
-8. For automatic scheduled publishing, set the GitHub repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and ensure the cron workflow has permission to run. The service-role key stays in GitHub Secrets and is never present in the Worker or a `NEXT_PUBLIC_*` value. Manual publishing from `/admin/blog` remains available without this job.
+7. Replace the default photo from `/admin/profile` by uploading an avatar. The same page edits the name and headline shown on public blog bylines.
+8. Guest writers register at `/blog/signup` and write at `/blog/write`. Their posts are `pending` until the owner approves them from `/admin/blog`; request-changes feedback is shown back in the writer's dashboard. Writers do not need MFA and cannot publish directly.
+9. Add properties and their owners from `/admin/property`; the ownership roster must total exactly `100.00`. Store property deeds, khatian, maps and other PDFs under `/admin/documents`; every object is private and downloaded through a short-lived signed URL from `/api/documents/[id]`. Add dated `unit_conversions` only when an actual source factor is known; the original area unit is always preserved.
+10. For automatic scheduled publishing, set the GitHub repository secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and ensure the cron workflow has permission to run. The service-role key stays in GitHub Secrets and is never present in the Worker or a `NEXT_PUBLIC_*` value. Manual publishing from `/admin/blog` remains available without this job.
 
 The migration creates the `portfolio` (public) and `documents` (private) buckets. Upload limits are 5 MiB for images and 20 MiB for documents; the app additionally caps avatar uploads at 5 MiB and resumes at 10 MiB.
 
@@ -83,7 +86,7 @@ For a preview deployment, change the `name` and `workers.dev` route in `wrangler
 ## 4. Caching behavior
 
 - All public pages, including the `/about` portfolio hub, standalone section routes, `/projects/[slug]`, `rss.xml` and `sitemap.xml`, use `export const dynamic = "force-dynamic"` and render on every request. Content published in the admin UI appears immediately on reload.
-- Admin pages and API routes are dynamic; `/admin/*` (including all `/admin/finance/*` screens), `/mfa/setup`, `/api/contact`, auth redirects, and refreshed sessions include `private, no-store, max-age=0`.
+- Admin pages and API routes are dynamic; `/admin/*` (including all `/admin/finance/*` screens), `/mfa/setup`, `/blog/write`, `/blog/account`, `/blog/login`, `/blog/signup`, `/api/contact`, auth redirects, and refreshed sessions include `private, no-store, max-age=0`.
 - No R2 incremental cache, Durable Object queue or D1 tag cache is deployed. `open-next.config.ts` uses the default dummy overrides, so `revalidatePath()` calls in Server Actions are harmless no-ops.
 - Static assets (`/_next/static/*`, `icon.svg`, `robots.txt`) are served by Cloudflare Workers Static Assets, not the Worker.
 
@@ -95,6 +98,9 @@ For a preview deployment, change the `name` and `workers.dev` route in `wrangler
 - [ ] `sitemap.xml` and `robots.txt` use the production origin and include the top-level and About-hub routes.
 - [ ] A draft portfolio row is not visible on `/about` or its standalone route; publishing it appears immediately on reload.
 - [ ] `/admin/dashboard` redirects unauthenticated visitors to `/admin/login`.
+- [ ] `/blog/signup` creates a writer account; `/blog/write` redirects unauthenticated visitors to `/blog/login` and does not require MFA.
+- [ ] A writer submission appears under “Waiting for review” at `/admin/blog` and stays invisible on `/blog` until approved; approved posts show the writer's name and photo.
+- [ ] The owner's avatar upload at `/admin/profile` replaces the photo shown on the home page and blog bylines.
 - [ ] A new owner is redirected from `/admin/login` to `/mfa/setup` and cannot reach `/admin/*` before verification.
 - [ ] Password sign-in without a verified TOTP factor cannot access `/admin/*`.
 - [ ] `/api/resume` returns the PDF bytes with `application/pdf`, and no storage URL or private object path appears in the `/about` or `/resume` HTML.

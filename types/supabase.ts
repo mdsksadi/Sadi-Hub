@@ -34,7 +34,7 @@ export type Database = {
           id: string;
           email: string;
           display_name: string;
-          role: "owner";
+          role: "owner" | "writer";
           status: "active" | "suspended";
           headline: string | null;
           bio_md: string | null;
@@ -280,9 +280,17 @@ export type Database = {
             content_md_en: string | null;
             cover_path: string | null;
             category_id: string | null;
-            status: "draft" | "scheduled" | "published" | "archived";
+            status:
+              | "draft"
+              | "pending"
+              | "scheduled"
+              | "published"
+              | "archived";
             published_at: string | null;
             scheduled_for: string | null;
+            submitted_at: string | null;
+            reviewed_at: string | null;
+            review_note: string | null;
             seo_title: string | null;
             seo_description: string | null;
             is_featured: boolean;
@@ -802,6 +810,17 @@ export type Database = {
         };
         Relationships: [];
       };
+      public_author_profiles_v: {
+        Row: {
+          id: string;
+          display_name: string;
+          headline: string | null;
+          avatar_path: string | null;
+          role: "owner" | "writer";
+          created_at: string;
+        };
+        Relationships: [];
+      };
       account_balances_v: {
         Row: {
           owner_id: string;
@@ -908,6 +927,18 @@ export type Database = {
       is_owner: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      is_writer: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      site_owner_id: {
+        Args: Record<string, never>;
+        Returns: string | null;
+      };
+      ensure_writer_profile: {
+        Args: { p_display_name?: string | null };
+        Returns: string;
       };
       require_owner: {
         Args: Record<string, never>;
@@ -1127,6 +1158,8 @@ export type Database = {
 
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type PublicProfile = Database["public"]["Views"]["public_profiles_v"]["Row"];
+export type PublicAuthor =
+  Database["public"]["Views"]["public_author_profiles_v"]["Row"];
 export type PortfolioProject = Database["public"]["Tables"]["portfolio_projects"]["Row"];
 export type Experience = Database["public"]["Tables"]["experiences"]["Row"];
 export type Education = Database["public"]["Tables"]["education"]["Row"];

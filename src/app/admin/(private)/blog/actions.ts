@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth/owner";
 import {
+  approvePost,
   publishDuePosts,
+  rejectPost,
   restorePost,
   saveBlogCategory,
   saveBlogTag,
@@ -106,6 +108,25 @@ export async function restorePostAction(formData: FormData): Promise<void> {
 
   const restored = await restorePost(owner.userId, parsed.data);
   refreshBlog(restored?.slug);
+}
+
+export async function approvePostAction(formData: FormData): Promise<void> {
+  const owner = await requireOwner();
+  const parsed = z.string().uuid().safeParse(formId(formData));
+  if (!parsed.success) return;
+
+  const approved = await approvePost(owner.userId, parsed.data);
+  refreshBlog(approved?.slug);
+}
+
+export async function rejectPostAction(formData: FormData): Promise<void> {
+  const owner = await requireOwner();
+  const parsed = z.string().uuid().safeParse(formId(formData));
+  if (!parsed.success) return;
+
+  const note = formText(formData, "note").slice(0, 1000);
+  const rejected = await rejectPost(owner.userId, parsed.data, note);
+  refreshBlog(rejected?.slug);
 }
 
 export async function publishDuePostsAction(

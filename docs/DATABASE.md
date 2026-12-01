@@ -21,10 +21,12 @@ This document describes the Supabase schema implemented by the migrations in `su
 
 ## Identity and public content
 
-- Exactly one active `profiles` row has `role = 'owner'`. Identity/status fields are protected by a trigger; public fields are read through `public_profiles_v`.
+- Exactly one active `profiles` row has `role = 'owner'`. Identity/status fields are protected by a trigger; public owner fields are read through `public_profiles_v`.
+- Guest writers are `role = 'writer'` profiles created only by the caller-scoped `ensure_writer_profile()` RPC, so public signup cannot mint an owner. Their safe byline fields (name, headline, avatar) are exposed through `public_author_profiles_v`; email and resume paths stay private. Writers can update only their own public profile fields.
 - `user_settings.reporting_currency` drives translated financial reports. `audit_logs` is append-only and populated by `audit_mutation()` triggers and explicit business events.
 - `currencies` is seeded with EUR and BDT. `exchange_rates` rows are immutable once recorded and are looked up by `effective_date`, including an inverse fallback, so historical translations cannot drift.
 - Portfolio tables and `posts` expose only published/non-archived rows to anonymous readers; blog posts also require `published_at <= now()`.
+- Blog writer posts keep `posts.owner_id` set to the site owner so existing tenant queries and moderation keep working, while `posts.author_id` records the writer. Writers may insert/update/delete only their own `draft` or `pending` posts and can never set `published`, `scheduled`, `is_featured`, or a tenant other than `site_owner_id()`. The owner approves from `/admin/blog`, which stamps `reviewed_at` and publishes; a changes request returns the post to `draft` with `review_note`.
 - `public.get_resume_path()` is a narrowly scoped `SECURITY DEFINER` RPC used by `/api/resume`; the matching `storage.objects` policy allows that exact object and nothing else in the private bucket.
 
 ## Financial core
@@ -94,20 +96,22 @@ Every financial RPC is `SECURITY INVOKER`, so RLS applies. It locks affected row
 
 ## RLS matrix
 
-| Object                                   | `anon`                                | `authenticated` non-owner             | Active owner                                          |
-| ---------------------------------------- | ------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
-| `public_profiles_v`                      | SELECT active owner row               | SELECT                                | SELECT                                                |
-| `profiles`, `user_settings`              | none                                  | none                                  | ALL for own row                                       |
-| `audit_logs`                             | none                                  | none                                  | SELECT only                                           |
-| `currencies`, `exchange_rates`           | currencies SELECT                     | currencies/rates SELECT               | rates SELECT/INSERT; currencies ALL with owner checks |
-| Portfolio/blog tables                    | SELECT published, non-archived rows   | same                                  | ALL for own rows                                      |
-| Finance tables and views                 | none                                  | none                                  | SELECT; RPC-driven writes only on append-only tables  |
-| Contacts, loans, donations               | none                                  | none                                  | owner-scoped CRUD/RPC as described above              |
-| Properties, ownerships, documents, links | none                                  | none                                  | owner-scoped CRUD/RPC as described above              |
-| Valuations, `net_worth_v`, dashboard RPC | none                                  | none                                  | owner SELECT; valuations INSERT via RPC               |
-| Unit conversions                         | none                                  | none                                  | owner SELECT/INSERT/UPDATE/DELETE                     |
-| Public `portfolio` bucket                | SELECT                                | SELECT                                | ALL for own folder                                    |
-| Private `documents` bucket               | none, except the exact current resume | none, except the exact current resume | ALL for own folder                                    |
+| Object                                   | `anon`                                | `authenticated` non-owner                                    | Active owner                                          |
+| ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| `public_profiles_v`                      | SELECT active owner row               | SELECT                                                       | SELECT                                                |
+| `public_author_profiles_v`               | SELECT active owner/writer bylines    | SELECT                                                       | SELECT                                                |
+| `profiles`, `user_settings`              | none                                  | writer SELECT/UPDATE own public fields; `user_settings` none | ALL for own row                                       |
+| `posts` writer policies                  | none                                  | own `draft`/`pending` only                                   | owner moderation/approval for every tenant row        |
+| `audit_logs`                             | none                                  | none                                                         | SELECT only                                           |
+| `currencies`, `exchange_rates`           | currencies SELECT                     | currencies/rates SELECT                                      | rates SELECT/INSERT; currencies ALL with owner checks |
+| Portfolio/blog tables                    | SELECT published, non-archived rows   | same                                                         | ALL for own rows                                      |
+| Finance tables and views                 | none                                  | none                                                         | SELECT; RPC-driven writes only on append-only tables  |
+| Contacts, loans, donations               | none                                  | none                                                         | owner-scoped CRUD/RPC as described above              |
+| Properties, ownerships, documents, links | none                                  | none                                                         | owner-scoped CRUD/RPC as described above              |
+| Valuations, `net_worth_v`, dashboard RPC | none                                  | none                                                         | owner SELECT; valuations INSERT via RPC               |
+| Unit conversions                         | none                                  | none                                                         | owner SELECT/INSERT/UPDATE/DELETE                     |
+| Public `portfolio` bucket                | SELECT                                | SELECT                                                       | ALL for own folder                                    |
+| Private `documents` bucket               | none, except the exact current resume | none, except the exact current resume                        | ALL for own folder                                    |
 
 Private object paths are `<owner_id>/<uuid>-<filename>`; owner storage policies check `(storage.foldername(name))[1] = auth.uid()::text` and `public.is_owner()`. Public tables and views have explicit `GRANT SELECT` for `anon` so reads still work when default table exposure is disabled.
 

@@ -4,6 +4,7 @@ import {
   isArchived,
   isPublicPost,
   needsFreshPublishedAt,
+  postStatusLabel,
   readingMinutes,
   relatedPosts,
 } from "@/lib/domain/blog";
@@ -12,6 +13,12 @@ import { postSchema } from "@/lib/validation/schemas";
 const PAST = "2026-11-23T12:00:00.000Z";
 const FUTURE = "2026-11-25T12:00:00.000Z";
 const NOW = new Date("2026-11-24T12:00:00.000Z");
+
+describe("post status labels", () => {
+  it("labels the writer review state", () => {
+    expect(postStatusLabel("pending")).toBe("Pending review");
+  });
+});
 
 describe("readingMinutes", () => {
   it("uses a one-minute floor for empty and short content", () => {
