@@ -6,19 +6,14 @@ export function Table({
   ...props
 }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto rounded-xl">
       <table className={cn("w-full text-sm", className)} {...props} />
     </div>
   );
 }
 
 export function THead(props: HTMLAttributes<HTMLTableSectionElement>) {
-  return (
-    <thead
-      className="text-muted-foreground text-left text-xs uppercase"
-      {...props}
-    />
-  );
+  return <thead className="text-left" {...props} />;
 }
 
 export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -29,21 +24,37 @@ export function TR({
   className,
   ...props
 }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("border-b last:border-0", className)} {...props} />;
+  return (
+    <tr
+      className={cn(
+        "border-border/70 hover:bg-muted/40 transition-colors last:border-0",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function TH({
   className,
   ...props
 }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("px-2 py-2 font-medium", className)} {...props} />;
+  return (
+    <th
+      className={cn(
+        "bg-muted/50 text-muted-foreground px-3 py-2.5 text-[11px] font-semibold tracking-wider uppercase",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function TD({
   className,
   ...props
 }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-2 py-2 align-top", className)} {...props} />;
+  return <td className={cn("px-3 py-2.5 align-top", className)} {...props} />;
 }
 
 export function EmptyRow({
@@ -55,7 +66,7 @@ export function EmptyRow({
 }) {
   return (
     <TR>
-      <TD className="text-muted-foreground py-6 text-center" colSpan={colSpan}>
+      <TD className="text-muted-foreground py-8 text-center" colSpan={colSpan}>
         {children}
       </TD>
     </TR>

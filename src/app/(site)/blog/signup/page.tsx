@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowLeft, PenLine } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,22 +23,35 @@ export default async function WriterSignupPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <header>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/blog">← Back to blog</Link>
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/blog">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to blog
+          </Link>
         </Button>
-        <h1 className="mt-3 text-3xl font-bold tracking-tight">
-          Write for Sadi Hub
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          Create an account to write posts under your own name and photo. Every
-          submission is reviewed before it appears on the public blog.
-        </p>
+        <div className="mt-4">
+          <p className="text-primary mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
+            Writer account
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Write for Sadi Hub
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Create an account to write posts under your own name and photo.
+            Every submission is reviewed before it appears on the public blog.
+          </p>
+        </div>
       </header>
-      <Card>
-        <CardHeader>
-          <CardTitle>Create your account</CardTitle>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-border/60 from-primary/5 border-b bg-gradient-to-r to-transparent">
+          <div className="flex items-center gap-3">
+            <span className="bg-primary/10 text-primary grid h-10 w-10 place-items-center rounded-xl">
+              <PenLine className="h-4 w-4" />
+            </span>
+            <CardTitle>Create your account</CardTitle>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
           <WriterSignupForm />
         </CardContent>
       </Card>

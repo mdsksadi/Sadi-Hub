@@ -1,8 +1,10 @@
 "use client";
 
+import { Send } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 
 export function ContactForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
@@ -86,17 +88,21 @@ export function ContactForm() {
         <input id="website" name="website" tabIndex={-1} autoComplete="off" />
       </div>
       <Button type="submit" disabled={status === "sending"}>
+        <Send className="h-4 w-4" />
         {status === "sending" ? "Sending…" : "Send message"}
       </Button>
       {message && (
-        <p
+        <div
           role="status"
-          className={
-            status === "error" ? "text-danger text-sm" : "text-primary text-sm"
-          }
+          className={cn(
+            "rounded-lg px-3 py-2 text-sm font-medium ring-1",
+            status === "error"
+              ? "bg-danger/10 text-danger ring-danger/20"
+              : "bg-primary/10 text-primary ring-primary/20",
+          )}
         >
           {message}
-        </p>
+        </div>
       )}
     </form>
   );

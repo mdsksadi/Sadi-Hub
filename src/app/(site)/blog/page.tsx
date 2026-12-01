@@ -1,4 +1,11 @@
 import type { Metadata } from "next";
+import {
+  ArrowLeft,
+  ArrowRight,
+  PenLine,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { AuthorByline } from "@/components/blog/author-byline";
@@ -7,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import {
   getPublicAuthors,
   getPublicCategories,
@@ -114,89 +122,125 @@ export default async function BlogPage({
   const hasFilters = Boolean(filters.q || filters.category || filters.tag);
 
   return (
-    <div className="space-y-8">
-      <header className="flex flex-row-reverse items-start justify-between gap-6 sm:items-center">
-        <ProfileAvatar profile={profile} className="shrink-0" />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">Blog</h1>
-          <p className="text-muted-foreground mt-2">
-            Notes on building, learning and everything in between.
-          </p>
-          <Button asChild variant="outline" size="sm" className="mt-3">
-            <Link href="/blog/write">Write for the blog</Link>
-          </Button>
+    <div className="space-y-10">
+      <header className="border-border/60 bg-card/60 relative overflow-hidden rounded-3xl border p-6 shadow-[0_28px_70px_-48px_rgba(15,23,42,0.55)] sm:p-8">
+        <div
+          aria-hidden="true"
+          className="bg-primary/10 absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl"
+        />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-primary mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
+              The journal
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Ideas, notes &amp; stories
+            </h1>
+            <p className="text-muted-foreground mt-2 max-w-xl">
+              Writing about building, learning and everything in between — from
+              the Sadi Hub community.
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            <ProfileAvatar
+              profile={profile}
+              className="hidden h-20 w-20 sm:block sm:h-20 sm:w-20"
+            />
+            <Button asChild>
+              <Link href="/blog/write">
+                <PenLine className="h-4 w-4" />
+                Write for the blog
+              </Link>
+            </Button>
+          </div>
         </div>
       </header>
 
-      <form
-        action="/blog"
-        method="get"
-        className="bg-card rounded-xl border p-4"
-      >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto] lg:items-end">
-          <div>
-            <Label htmlFor="blog-q">Search</Label>
-            <Input
-              id="blog-q"
-              name="q"
-              type="search"
-              defaultValue={filters.q}
-              placeholder="Search posts…"
-            />
+      <Card className="p-4 sm:p-5">
+        <form action="/blog" method="get">
+          <div className="text-primary mb-4 flex items-center gap-2">
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="text-[11px] font-semibold tracking-[0.18em] uppercase">
+              Filters
+            </span>
           </div>
-          <div>
-            <Label htmlFor="blog-category">Category</Label>
-            <select
-              id="blog-category"
-              name="category"
-              defaultValue={filters.category}
-              className="bg-background w-full rounded-md border px-3 py-2 text-sm"
-            >
-              <option value="">All categories</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.slug}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_180px_auto] lg:items-end">
+            <div>
+              <Label htmlFor="blog-q">Search</Label>
+              <Input
+                id="blog-q"
+                name="q"
+                type="search"
+                defaultValue={filters.q}
+                placeholder="Search posts…"
+              />
+            </div>
+            <div>
+              <Label htmlFor="blog-category">Category</Label>
+              <Select
+                id="blog-category"
+                name="category"
+                defaultValue={filters.category}
+              >
+                <option value="">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.slug}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="blog-tag">Tag</Label>
+              <Select id="blog-tag" name="tag" defaultValue={filters.tag}>
+                <option value="">All tags</option>
+                {allTags.map((tag) => (
+                  <option key={tag.id} value={tag.slug}>
+                    {tag.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Button type="submit">
+              <Search className="h-4 w-4" />
+              Apply filters
+            </Button>
           </div>
-          <div>
-            <Label htmlFor="blog-tag">Tag</Label>
-            <select
-              id="blog-tag"
-              name="tag"
-              defaultValue={filters.tag}
-              className="bg-background w-full rounded-md border px-3 py-2 text-sm"
-            >
-              <option value="">All tags</option>
-              {allTags.map((tag) => (
-                <option key={tag.id} value={tag.slug}>
-                  {tag.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit">Apply filters</Button>
-        </div>
-      </form>
+        </form>
+      </Card>
 
       {posts.length === 0 ? (
-        <div className="space-y-4">
-          <p className="text-muted-foreground text-sm">
-            No published posts match those filters.
-          </p>
-          {hasFilters && (
-            <Button asChild variant="outline">
-              <Link href="/blog">Clear filters</Link>
-            </Button>
-          )}
-        </div>
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-14 text-center">
+            <span className="bg-primary/10 text-primary grid h-12 w-12 place-items-center rounded-full">
+              <Search className="h-5 w-5" />
+            </span>
+            <h2 className="text-xl font-semibold">No posts found</h2>
+            <p className="text-muted-foreground max-w-sm text-sm">
+              Try a different search or clear the filters to see every published
+              post.
+            </p>
+            {hasFilters && (
+              <Button asChild variant="outline" className="mt-2">
+                <Link href="/blog">Clear filters</Link>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       ) : (
         <>
-          <p className="text-muted-foreground text-sm">
-            {total} {total === 1 ? "post" : "posts"} found
-          </p>
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground text-sm">
+              {total} {total === 1 ? "post" : "posts"} found
+            </p>
+            {hasFilters && (
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/blog">Clear filters</Link>
+              </Button>
+            )}
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
             {posts.map((post) => {
               const cover = publicObjectUrl(PUBLIC_BUCKET, post.cover_path);
               const category = post.category_id
@@ -209,30 +253,40 @@ export default async function BlogPage({
               const author = authorById.get(post.author_id);
 
               return (
-                <Card key={post.id} className="overflow-hidden">
-                  {cover && (
-                    <Image
-                      src={cover}
-                      alt=""
-                      width={640}
-                      height={320}
-                      unoptimized
-                      className="h-44 w-full object-cover"
-                    />
-                  )}
+                <Card
+                  key={post.id}
+                  className="group flex flex-col overflow-hidden"
+                >
+                  <Link
+                    href={`/blog/${post.slug}`}
+                    className="relative block overflow-hidden"
+                    aria-label={post.title}
+                  >
+                    {cover ? (
+                      <Image
+                        src={cover}
+                        alt={post.title}
+                        width={640}
+                        height={360}
+                        unoptimized
+                        className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="bg-muted/60 flex aspect-video items-center justify-center">
+                        <PenLine className="text-primary/40 h-8 w-8" />
+                      </div>
+                    )}
+                    {category && (
+                      <Badge className="bg-background/90 text-primary ring-primary/20 absolute top-3 left-3 shadow-md backdrop-blur">
+                        {category.name}
+                      </Badge>
+                    )}
+                  </Link>
                   <CardHeader>
-                    <CardTitle>
-                      <Link
-                        href={`/blog/${post.slug}`}
-                        className="hover:underline"
-                      >
-                        {post.title}
-                      </Link>
-                    </CardTitle>
                     <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       {author && (
                         <>
-                          <AuthorByline author={author} />
+                          <AuthorByline author={author} size={20} />
                           <span aria-hidden="true">·</span>
                         </>
                       )}
@@ -244,24 +298,23 @@ export default async function BlogPage({
                       <span aria-hidden="true">·</span>
                       <span>{formatReadingTime(post.reading_minutes)}</span>
                     </div>
+                    <CardTitle className="text-xl leading-snug">
+                      <Link
+                        href={`/blog/${post.slug}`}
+                        className="hover:text-primary transition-colors"
+                      >
+                        {post.title}
+                      </Link>
+                    </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+                  <CardContent className="flex-1 space-y-4">
                     {excerpt && (
-                      <p className="text-muted-foreground text-sm">{excerpt}</p>
+                      <p className="text-muted-foreground line-clamp-3 text-sm">
+                        {excerpt}
+                      </p>
                     )}
-                    {(category || postTags.length > 0) && (
+                    {postTags.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
-                        {category && (
-                          <Link
-                            href={blogHref({
-                              ...filters,
-                              category: category.slug,
-                              tag: "",
-                            })}
-                          >
-                            <Badge>{category.name}</Badge>
-                          </Link>
-                        )}
                         {postTags.map((tag) => (
                           <Link
                             key={tag.id}
@@ -271,7 +324,9 @@ export default async function BlogPage({
                               tag: tag.slug,
                             })}
                           >
-                            <Badge>{tag.name}</Badge>
+                            <Badge className="hover:border-primary/40 hover:text-primary transition-colors">
+                              #{tag.name}
+                            </Badge>
                           </Link>
                         ))}
                       </div>
@@ -285,36 +340,38 @@ export default async function BlogPage({
           {pageCount > 1 && (
             <nav
               aria-label="Blog pagination"
-              className="flex flex-wrap items-center justify-center gap-4 text-sm"
+              className="bg-card/70 ring-border/60 mx-auto flex w-max items-center gap-2 rounded-full p-1.5 text-sm shadow-sm ring-1"
             >
               {currentPage > 1 ? (
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                   <Link
                     href={blogHref({ ...filters, page: currentPage - 1 })}
                     rel="prev"
                   >
-                    ← Previous
+                    <ArrowLeft className="h-3.5 w-3.5" /> Previous
                   </Link>
                 </Button>
               ) : (
-                <span className="text-muted-foreground opacity-60">
-                  ← Previous
+                <span className="text-muted-foreground px-3 py-1.5 opacity-50">
+                  Previous
                 </span>
               )}
-              <span className="text-muted-foreground">
-                Page {currentPage} of {pageCount}
+              <span className="text-muted-foreground px-2 font-medium">
+                {currentPage} / {pageCount}
               </span>
               {currentPage < pageCount ? (
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="ghost" size="sm">
                   <Link
                     href={blogHref({ ...filters, page: currentPage + 1 })}
                     rel="next"
                   >
-                    Next →
+                    Next <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
               ) : (
-                <span className="text-muted-foreground opacity-60">Next →</span>
+                <span className="text-muted-foreground px-3 py-1.5 opacity-50">
+                  Next
+                </span>
               )}
             </nav>
           )}

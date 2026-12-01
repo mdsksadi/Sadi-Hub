@@ -1,8 +1,9 @@
-import { Download } from "lucide-react";
+import { Award, Download, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
+import { SectionHeading } from "@/components/section-heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,29 +37,15 @@ export function PortfolioSection({
   action,
   children,
 }: SectionProps) {
-  const headingId = `${id}-heading`;
-  const Heading = asPageTitle ? "h1" : "h2";
-
   return (
-    <section id={id} aria-labelledby={headingId} className="scroll-mt-20">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Heading
-            id={headingId}
-            className={
-              asPageTitle
-                ? "text-3xl font-bold tracking-tight"
-                : "text-2xl font-semibold"
-            }
-          >
-            {title}
-          </Heading>
-          {description && (
-            <p className="text-muted-foreground mt-2 text-sm">{description}</p>
-          )}
-        </div>
-        {action}
-      </div>
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24">
+      <SectionHeading
+        id={`${id}-heading`}
+        title={title}
+        description={description}
+        action={action}
+        as={asPageTitle ? "h1" : "h2"}
+      />
       {children}
     </section>
   );
@@ -66,18 +53,26 @@ export function PortfolioSection({
 
 export function ProfileCard({ profile }: { profile: PublicProfile | null }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{profile?.display_name ?? "Sadi"}</CardTitle>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-border/60 from-primary/5 border-b bg-gradient-to-r to-transparent">
+        <CardTitle className="text-2xl">
+          {profile?.display_name ?? "Sadi"}
+        </CardTitle>
         {profile?.headline && (
           <p className="text-muted-foreground text-sm">{profile.headline}</p>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
         {(profile?.location || profile?.timezone) && (
-          <p className="text-muted-foreground text-sm">
-            {[profile.location, profile.timezone].filter(Boolean).join(" · ")}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {profile.location && (
+              <Badge className="bg-primary/5 text-primary ring-primary/15">
+                <MapPin className="mr-1 h-3 w-3" />
+                {profile.location}
+              </Badge>
+            )}
+            {profile.timezone && <Badge>{profile.timezone}</Badge>}
+          </div>
         )}
         <Markdown source={profile?.bio_md} />
         {!profile && (
@@ -100,10 +95,10 @@ export function ExperienceList({ experiences }: { experiences: Experience[] }) {
   }
 
   return (
-    <ol className="space-y-5 border-l pl-6">
+    <ol className="border-primary/20 space-y-5 border-l pl-6">
       {experiences.map((item) => (
         <li key={item.id} className="relative">
-          <span className="bg-primary absolute top-2 -left-[1.9rem] h-3 w-3 rounded-full" />
+          <span className="bg-primary ring-background absolute top-3 -left-[1.95rem] h-3 w-3 rounded-full ring-4" />
           <Card>
             <CardHeader>
               <CardTitle>{item.position}</CardTitle>
@@ -193,6 +188,7 @@ export function SkillGroups({ skills }: { skills: Skill[] }) {
             {items.map((skill) => (
               <Badge
                 key={skill.id}
+                className="bg-primary/5 text-primary ring-primary/15"
                 title={
                   skill.proficiency
                     ? `Proficiency ${skill.proficiency}/5`
@@ -221,29 +217,39 @@ export function ProjectGrid({ projects }: { projects: PortfolioProject[] }) {
   return (
     <div className="grid gap-5 md:grid-cols-2">
       {projects.map((project) => (
-        <Card key={project.id} className="overflow-hidden">
+        <Card key={project.id} className="group flex flex-col overflow-hidden">
           {project.image_path && (
-            <Image
-              src={publicObjectUrl(PUBLIC_BUCKET, project.image_path)!}
-              alt=""
-              width={640}
-              height={320}
-              unoptimized
-              className="h-44 w-full object-cover"
-            />
+            <Link
+              href={`/projects/${project.slug}`}
+              className="block overflow-hidden"
+              aria-label={project.title}
+            >
+              <Image
+                src={publicObjectUrl(PUBLIC_BUCKET, project.image_path)!}
+                alt={project.title}
+                width={640}
+                height={320}
+                unoptimized
+                className="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            </Link>
           )}
           <CardHeader>
-            <CardTitle>
+            <CardTitle className="leading-snug">
               <Link
                 href={`/projects/${project.slug}`}
-                className="hover:underline"
+                className="hover:text-primary transition-colors"
               >
                 {project.title}
               </Link>
             </CardTitle>
-            {project.is_featured && <Badge className="w-fit">Featured</Badge>}
+            {project.is_featured && (
+              <Badge className="bg-primary/10 text-primary ring-primary/15 w-fit">
+                Featured
+              </Badge>
+            )}
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="flex-1 space-y-3">
             <p className="text-muted-foreground text-sm">
               {project.short_description}
             </p>
@@ -267,8 +273,8 @@ export function ResumeCard({
   resumePath: string | null;
 }) {
   return (
-    <Card>
-      <CardHeader>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-border/60 from-primary/5 border-b bg-gradient-to-r to-transparent">
         <CardTitle>{profile?.display_name ?? "Sadi"} — Resume</CardTitle>
         {profile?.resume_updated_at && (
           <p className="text-muted-foreground text-sm">
@@ -315,8 +321,15 @@ export function CertificationList({
         <li key={cert.id}>
           <Card className="h-full">
             <CardContent className="space-y-2 pt-5">
-              <p className="font-medium">{cert.name}</p>
-              <p className="text-muted-foreground text-sm">{cert.issuer}</p>
+              <div className="flex items-start gap-3">
+                <span className="bg-primary/10 text-primary grid h-9 w-9 shrink-0 place-items-center rounded-xl">
+                  <Award className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="font-medium">{cert.name}</p>
+                  <p className="text-muted-foreground text-sm">{cert.issuer}</p>
+                </div>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
                 {cert.issued_on && (
                   <Badge>Issued {formatDate(cert.issued_on)}</Badge>

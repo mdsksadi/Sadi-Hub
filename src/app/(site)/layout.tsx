@@ -1,16 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { Brand } from "@/components/brand";
+import { SiteNav } from "@/components/site-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getPublicProfile, getPublicSocialLinks } from "@/lib/data/portfolio";
 import { labelForPlatform } from "@/lib/domain/portfolio";
 import { safeExternalUrl } from "@/lib/utils";
-
-const nav = [
-  { href: "/", label: "Home" },
-  { href: "/blog", label: "Blog" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
-];
 
 export default async function SiteLayout({
   children,
@@ -21,6 +15,7 @@ export default async function SiteLayout({
     getPublicProfile(),
     getPublicSocialLinks(),
   ]);
+  const displayName = profile?.display_name ?? "Sadi Hub";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -30,47 +25,29 @@ export default async function SiteLayout({
       >
         Skip to content
       </a>
-      <header className="no-print bg-card/80 border-b backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-          <Link
-            href="/"
-            className="mr-auto text-lg font-semibold tracking-tight"
-          >
-            {profile?.display_name ?? "Sadi Hub"}
-          </Link>
-          <nav
-            aria-label="Main navigation"
-            className="order-3 w-full overflow-x-auto pb-1 md:order-none md:w-auto md:pb-0"
-          >
-            <ul className="flex gap-1 text-sm">
-              {nav.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-2.5 py-1.5 whitespace-nowrap"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+
+      <header className="no-print border-border/60 bg-background/80 sticky top-0 z-50 border-b backdrop-blur-xl">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:px-8">
+          <Brand name={displayName} className="mr-auto" />
+          <SiteNav />
           <ThemeToggle />
         </div>
       </header>
 
-      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <main
+        id="main"
+        className="mx-auto w-full max-w-6xl flex-1 px-4 py-12 sm:px-6 lg:px-8"
+      >
         {children}
       </main>
 
-      <footer className="no-print border-t">
-        <div className="text-muted-foreground mx-auto flex max-w-5xl flex-col gap-3 px-4 py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {new Date().getFullYear()} {profile?.display_name ?? "Sadi"}. All
-            rights reserved.
+      <footer className="no-print border-border/60 bg-card/40 mt-auto border-t">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-8 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p className="text-muted-foreground">
+            © {new Date().getFullYear()} {displayName}. All rights reserved.
           </p>
           {socialLinks.length > 0 && (
-            <ul className="flex flex-wrap gap-4">
+            <ul className="flex flex-wrap gap-2">
               {socialLinks.map((link) => {
                 const href = safeExternalUrl(link.url);
                 if (!href) return null;
@@ -78,7 +55,7 @@ export default async function SiteLayout({
                   <li key={link.id}>
                     <a
                       href={href}
-                      className="hover:text-foreground"
+                      className="text-muted-foreground hover:border-primary/40 hover:text-primary border-border/70 bg-card/70 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm transition-colors"
                       rel="noopener noreferrer"
                       target="_blank"
                     >

@@ -17,7 +17,9 @@ export function AuthorByline({
   const src = publicObjectUrl(PUBLIC_BUCKET, author.avatar_path);
 
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
+    <span
+      className={cn("inline-flex items-center gap-2 font-medium", className)}
+    >
       {src ? (
         <Image
           src={src}
@@ -25,14 +27,14 @@ export function AuthorByline({
           width={size}
           height={size}
           unoptimized
-          className="ring-border rounded-full object-cover ring-1"
+          className="ring-background rounded-full object-cover shadow-sm ring-2"
           style={{ width: size, height: size }}
         />
       ) : (
         <span
           aria-hidden="true"
-          className="bg-muted text-muted-foreground ring-border inline-flex items-center justify-center rounded-full text-[10px] font-semibold ring-1"
-          style={{ width: size, height: size }}
+          className="bg-primary/10 text-primary ring-background inline-flex items-center justify-center rounded-full font-semibold ring-2"
+          style={{ width: size, height: size, fontSize: size * 0.42 }}
         >
           {author.display_name.trim().charAt(0).toUpperCase() || "?"}
         </span>

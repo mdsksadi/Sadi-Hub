@@ -1,5 +1,8 @@
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AdminNav } from "@/components/admin-nav";
+import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { requireOwner } from "@/lib/auth/owner";
@@ -43,71 +46,34 @@ export default async function AdminLayout({
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <aside className="no-print bg-card border-b p-4 lg:w-64 lg:border-r lg:border-b-0">
-        <div className="mb-6">
-          <Link href="/" className="text-lg font-semibold">
-            Sadi Hub
-          </Link>
-          <p className="text-muted-foreground text-xs">Private admin</p>
+      <aside className="no-print bg-card/70 border-border/60 border-b p-4 backdrop-blur lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto lg:border-r lg:border-b-0">
+        <Brand
+          href="/admin/dashboard"
+          name="Sadi Hub"
+          tagline="Private admin"
+          className="mb-6"
+        />
+        <AdminNav
+          links={links}
+          financeLinks={financeLinks}
+          recordLinks={recordLinks}
+        />
+        <div className="border-border/60 mt-6 border-t pt-4">
+          <Button asChild variant="outline" size="sm" className="w-full">
+            <Link href="/">
+              View site <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
         </div>
-        <nav aria-label="Admin navigation">
-          <ul className="space-y-1 text-sm">
-            {links.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground block rounded-md px-3 py-2"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-            <li className="pt-2">
-              <Link
-                href="/admin/finance"
-                className="hover:bg-muted block rounded-md px-3 py-2 font-medium"
-              >
-                Finance
-              </Link>
-              <ul className="ml-3 space-y-1 border-l pl-3">
-                {financeLinks.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground block rounded-md px-2 py-1.5 text-xs"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-            <li>
-              <Link
-                href="/admin/settings"
-                className="text-muted-foreground hover:bg-muted hover:text-foreground block rounded-md px-3 py-2"
-              >
-                Settings &amp; MFA
-              </Link>
-            </li>
-            {recordLinks.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground block rounded-md px-3 py-2"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print bg-card flex items-center gap-3 border-b px-4 py-3">
+        <header className="no-print border-border/60 bg-card/70 sticky top-0 z-40 flex items-center gap-3 border-b px-4 py-3 backdrop-blur lg:px-8">
           <div className="ml-auto text-right text-xs">
-            <p className="font-medium">{owner.displayName}</p>
+            <p className="flex items-center justify-end gap-1.5 font-medium">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {owner.displayName}
+            </p>
             <p className="text-muted-foreground">{owner.email}</p>
           </div>
           <ThemeToggle />
@@ -117,7 +83,9 @@ export default async function AdminLayout({
             </Button>
           </form>
         </header>
-        <main className="flex-1 p-4 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-8">
+          {children}
+        </main>
       </div>
     </div>
   );

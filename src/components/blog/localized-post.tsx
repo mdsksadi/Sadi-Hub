@@ -1,8 +1,10 @@
 "use client";
 
+import { Languages } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /** Renders a post in Bangla by default and reveals English when translated. */
 export function LocalizedPost({
@@ -12,6 +14,7 @@ export function LocalizedPost({
   titleEn,
   excerptEn,
   contentMdEn,
+  className,
   children,
 }: {
   title: string;
@@ -20,6 +23,7 @@ export function LocalizedPost({
   titleEn?: string | null;
   excerptEn?: string | null;
   contentMdEn?: string | null;
+  className?: string;
   children?: ReactNode;
 }) {
   const [english, setEnglish] = useState(false);
@@ -32,10 +36,10 @@ export function LocalizedPost({
     : contentMd;
 
   return (
-    <div className="space-y-4">
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+    <div className={cn("space-y-6", className)}>
+      <header className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-5xl">
             {displayTitle}
           </h1>
           {hasEnglish && (
@@ -51,18 +55,23 @@ export function LocalizedPost({
               }
               onClick={() => setEnglish((current) => !current)}
             >
+              <Languages className="h-3.5 w-3.5" />
               {showEnglish ? "বাংলা" : "English"}
             </Button>
           )}
         </div>
         {displayExcerpt && (
-          <p className="text-muted-foreground text-lg">{displayExcerpt}</p>
+          <p className="text-muted-foreground max-w-3xl text-lg leading-relaxed sm:text-xl">
+            {displayExcerpt}
+          </p>
         )}
       </header>
 
       {children}
 
-      <Markdown source={displayContent} className="max-w-3xl" />
+      <div className="via-border h-px bg-gradient-to-r from-transparent to-transparent" />
+
+      <Markdown source={displayContent} className="mx-auto max-w-3xl" />
     </div>
   );
 }

@@ -12,7 +12,24 @@ export function ProfileAvatar({
   className?: string;
 }) {
   const src = publicObjectUrl(PUBLIC_BUCKET, profile?.avatar_path ?? null);
-  if (!src) return null;
+  const baseClasses = cn(
+    "h-36 w-36 rounded-full object-cover shadow-xl shadow-primary/10 ring-4 ring-primary/10 transition-transform duration-300 hover:scale-[1.02] sm:h-44 sm:w-44",
+    className,
+  );
+
+  if (!src) {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          "shadow-primary/10 grid place-items-center bg-gradient-to-br from-teal-500 to-emerald-600 text-4xl font-bold text-white shadow-xl",
+          baseClasses,
+        )}
+      >
+        {(profile?.display_name ?? "S").trim().charAt(0).toUpperCase() || "S"}
+      </span>
+    );
+  }
 
   return (
     <Image
@@ -22,10 +39,7 @@ export function ProfileAvatar({
       height={192}
       unoptimized
       priority
-      className={cn(
-        "ring-border h-40 w-40 rounded-full object-cover ring-2 sm:h-48 sm:w-48",
-        className,
-      )}
+      className={baseClasses}
     />
   );
 }

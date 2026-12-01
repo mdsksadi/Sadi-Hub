@@ -61,14 +61,28 @@ export default async function AboutPage() {
 
   return (
     <div className="space-y-12">
-      <header className="flex flex-row-reverse items-start justify-between gap-6 sm:items-center">
-        <ProfileAvatar profile={profile} className="shrink-0" />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">About</h1>
-          <p className="text-muted-foreground mt-2">
-            My portfolio at a glance: experience, education, skills, projects
-            and resume.
-          </p>
+      <header className="border-border/60 bg-card/60 relative overflow-hidden rounded-3xl border p-6 shadow-[0_28px_70px_-48px_rgba(15,23,42,0.55)] sm:p-8">
+        <div
+          aria-hidden="true"
+          className="bg-primary/10 absolute -top-24 -right-20 h-64 w-64 rounded-full blur-3xl"
+        />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-primary mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
+              About
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              A little about me
+            </h1>
+            <p className="text-muted-foreground mt-2 max-w-xl">
+              My portfolio at a glance: experience, education, skills, projects
+              and resume.
+            </p>
+          </div>
+          <ProfileAvatar
+            profile={profile}
+            className="h-20 w-20 shrink-0 sm:h-28 sm:w-28"
+          />
         </div>
       </header>
 
@@ -76,9 +90,9 @@ export default async function AboutPage() {
 
       <nav
         aria-label="Portfolio sections"
-        className="bg-card/80 rounded-xl border px-4 py-3"
+        className="bg-card/70 ring-border/60 rounded-2xl p-4 ring-1"
       >
-        <p className="text-muted-foreground mb-2 text-xs tracking-widest uppercase">
+        <p className="text-muted-foreground mb-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
           On this page
         </p>
         <ul className="flex flex-wrap gap-2 text-sm">
@@ -86,7 +100,7 @@ export default async function AboutPage() {
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
-                className="hover:bg-muted rounded-md px-2.5 py-1.5"
+                className="text-muted-foreground hover:border-primary/40 hover:text-primary border-border/70 bg-background/60 block rounded-full border px-3 py-1.5 font-medium transition-colors"
               >
                 {section.label}
               </a>

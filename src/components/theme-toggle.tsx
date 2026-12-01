@@ -24,7 +24,8 @@ export function ThemeToggle() {
     <Button
       type="button"
       variant="ghost"
-      size="sm"
+      size="icon"
+      className="border-border/70 bg-card/60 rounded-full border shadow-sm"
       onClick={toggle}
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
     >
