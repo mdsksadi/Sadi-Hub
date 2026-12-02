@@ -11,7 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   getPublicAuthors,
   getPublishedPostBySlug,
-  getPublishedSlugs,
   getRelatedPosts,
 } from "@/lib/data/blog";
 import { excerptFromMarkdown, formatReadingTime } from "@/lib/domain/blog";
@@ -23,11 +22,6 @@ import { formatDate } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
-
-export async function generateStaticParams() {
-  const slugs = await getPublishedSlugs();
-  return slugs.map((slug) => ({ slug }));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

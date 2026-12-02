@@ -1,11 +1,8 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { relatedPosts } from "@/lib/domain/blog";
-import { getSupabaseEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type {
   BlogCategory,
   BlogTag,
-  Database,
   Post,
   PostDetail,
   PublicAuthor,
@@ -127,27 +124,21 @@ export async function getPublishedPostBySlug(
   return (data ?? null) as unknown as PostDetail | null;
 }
 
-export async function getPublishedSlugs(): Promise<string[]> {
-  const env = getSupabaseEnv();
-  if (!env) return [];
+export async function getPublishedPostEntries(): Promise<
+  Array<{ slug: string; updated_at: string }>
+> {
+  const supabase = await createClient();
+  if (!supabase) return [];
 
-  // generateStaticParams runs at build time without an HTTP request, so it must
-  // not use the cookie-backed server client. Published posts are readable by
-  // anon through RLS, which is enough to discover build-time slugs.
-  const supabase = createSupabaseClient<Database>(env.url, env.key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data, error } = await supabase
-    .from("posts")
-    .select("slug")
-    .eq("status", "published")
-    .lte("published_at", new Date().toISOString())
-    .is("deleted_at", null);
+  const { data, error } = await publicPostFilter(
+    supabase,
+    "slug, updated_at",
+  ).order("published_at", { ascending: false });
   if (error) {
-    await logDataError("published_post_slugs", error.message);
+    await logDataError("published_post_entries", error.message);
     return [];
   }
-  return (data ?? []).map((row) => row.slug);
+  return (data ?? []) as Array<{ slug: string; updated_at: string }>;
 }
 
 export async function getPublicCategories(): Promise<BlogCategory[]> {

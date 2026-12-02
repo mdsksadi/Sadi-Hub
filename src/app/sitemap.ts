@@ -1,9 +1,14 @@
 import type { MetadataRoute } from "next";
-import { getPublishedSlugs } from "@/lib/data/blog";
+import { getPublishedPostEntries } from "@/lib/data/blog";
 import { getPublicProjects } from "@/lib/data/portfolio";
 import { absoluteUrl } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
+
+function postLastModified(updatedAt: string): Date {
+  const date = new Date(updatedAt);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPaths = [
@@ -17,9 +22,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/resume",
     "/contact",
   ];
-  const [projects, postSlugs] = await Promise.all([
+  const [projects, postEntries] = await Promise.all([
     getPublicProjects(),
-    getPublishedSlugs(),
+    getPublishedPostEntries(),
   ]);
 
   return [
@@ -36,9 +41,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
-    ...postSlugs.map((slug) => ({
-      url: absoluteUrl(`/blog/${slug}`),
-      lastModified: new Date(),
+    ...postEntries.map((entry) => ({
+      url: absoluteUrl(`/blog/${entry.slug}`),
+      lastModified: postLastModified(entry.updated_at),
       changeFrequency: "monthly" as const,
       priority: 0.6,
     })),
