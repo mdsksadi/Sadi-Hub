@@ -28,10 +28,10 @@ test("main navigation is Home, Blog, About, Contact", async ({ page }) => {
 test("home focuses on experience and the latest blog", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "View experiences" }),
+    page.getByRole("link", { name: "Explore my work" }),
   ).toHaveAttribute("href", "/about#experience");
   await expect(
-    page.getByRole("heading", { name: "Latest Blog" }),
+    page.getByRole("heading", { name: "Latest writing" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Featured projects" }),
