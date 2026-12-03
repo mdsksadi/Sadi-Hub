@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/field";
 import type { Profile } from "../../../../../types/supabase";
+import { AVATAR_ACCEPT } from "@/lib/validation/files";
 import type { FormState } from "@/lib/validation/schemas";
 import { updateProfile, uploadAvatar, uploadResume } from "./actions";
 
@@ -118,7 +119,7 @@ export function ProfileForms({ profile }: { profile: Profile | null }) {
             id="avatar"
             name="avatar"
             type="file"
-            accept="image/*"
+            accept={AVATAR_ACCEPT}
             required
           />
           <Button type="submit" disabled={avatarPending}>

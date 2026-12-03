@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
   // Public pages opt into ISR per route via `export const revalidate`.
   // Cache Components would require `"use cache"` everywhere and is not used in this phase.
   cacheComponents: false,
+  experimental: {
+    // Server Actions default to a 1 MB request body, which rejects normal
+    // phone photos before the avatar/resume actions can validate them.
+    // The largest form accepts a 10 MiB PDF; allow multipart overhead too.
+    serverActions: {
+      bodySizeLimit: "11mb",
+    },
+  },
   // Next 16 builds with Turbopack by default; Tailwind 4 needs its loader here.
   turbopack: {
     rules: {

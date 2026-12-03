@@ -8,6 +8,7 @@ import {
   PRIVATE_BUCKET,
   storagePathFor,
 } from "@/lib/supabase/storage";
+import { isAllowedAvatarType } from "@/lib/validation/files";
 import { formText } from "@/lib/validation/forms";
 import { profileSchema, type FormState } from "@/lib/validation/schemas";
 
@@ -128,10 +129,10 @@ export async function uploadAvatar(
   if (!(file instanceof File) || file.size === 0) {
     return { status: "error", message: "Choose an image." };
   }
-  if (!file.type.startsWith("image/") || file.size > MAX_IMAGE) {
+  if (!isAllowedAvatarType(file.type) || file.size > MAX_IMAGE) {
     return {
       status: "error",
-      message: "The avatar must be an image under 5 MiB.",
+      message: "Use a JPEG, PNG, WebP or AVIF image under 5 MiB.",
     };
   }
 
