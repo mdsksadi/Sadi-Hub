@@ -1,19 +1,22 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { createBackupStorage } from "./lib/supabase-backup-storage.mjs";
 
 /**
- * Nightly logical backup: pg_dump (custom format) -> age -> private R2.
- * Credentials are read from the environment and are never printed.
+ * Nightly logical backup: pg_dump (custom format) -> age -> private Supabase
+ * Storage bucket. Credentials are read from the environment and are never
+ * printed.
  */
 
-const required = [
-  "AGE_RECIPIENT",
-  "R2_BUCKET",
-  "CLOUDFLARE_ACCOUNT_ID",
-  "CLOUDFLARE_API_TOKEN",
-];
+const required = ["AGE_RECIPIENT", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
 const missing = required.filter((name) => !process.env[name]);
 const dbUrl = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL;
 if (!dbUrl) missing.push("SUPABASE_DB_URL (or DATABASE_URL)");
@@ -33,7 +36,7 @@ try {
 const sensitive = [
   dbUrl,
   dbPassword,
-  process.env.CLOUDFLARE_API_TOKEN,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
   process.env.AGE_RECIPIENT,
 ].filter((value) => typeof value === "string" && value.length > 3);
 
@@ -102,19 +105,16 @@ try {
   console.log("Encrypting backup with age...");
   run("age", ["-r", process.env.AGE_RECIPIENT, "-o", encryptedPath, dumpPath]);
 
-  console.log("Uploading encrypted backup to the private R2 bucket...");
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-  run(npx, [
-    "wrangler",
-    "r2",
-    "object",
-    "put",
-    `${process.env.R2_BUCKET}/${key}`,
-    "--file",
-    encryptedPath,
-    "--remote",
-  ]);
+  console.log("Uploading encrypted backup to private Supabase Storage...");
+  const storage = createBackupStorage({
+    url: process.env.SUPABASE_URL,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  });
+  await storage.upload(key, readFileSync(encryptedPath));
 
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `key=${key}\n`);
+  }
   console.log(`Backup complete: ${key}`);
 } catch (error) {
   console.error(`Backup failed. ${safeDetail(error?.message ?? error)}`);

@@ -1,6 +1,6 @@
 # Backup and recovery guide
 
-This guide covers the Phase 8 backup tooling for the same stack described in [`docs/DEPLOYMENT.md`](DEPLOYMENT.md): Next.js 16 on Cloudflare Workers, Supabase Postgres/Auth/Storage, and a private Cloudflare R2 bucket. Nightly backups are logical `pg_dump` custom-format dumps, encrypted with [age](https://age-encryption.org/) before they leave the CI runner. The age recipient key may be public; the private key never enters the repository or the Worker.
+This guide covers the Phase 8 backup tooling for the same stack described in [`docs/DEPLOYMENT.md`](DEPLOYMENT.md): Next.js 16 on Cloudflare Workers and Supabase Postgres/Auth/Storage. Nightly backups are logical `pg_dump` custom-format dumps, encrypted with [age](https://age-encryption.org/) before they leave the CI runner, and uploaded to a private Supabase Storage bucket. The age recipient key may be public; the private key never enters the repository or the Worker.
 
 ## 1. Prerequisites
 
@@ -8,8 +8,8 @@ This guide covers the Phase 8 backup tooling for the same stack described in [`d
 - PostgreSQL client tools on the machine or runner: `pg_dump`, `pg_restore`, `psql`.
 - The `age` CLI (`sudo apt-get install -y age` on Ubuntu).
 - An age keypair. Store the public recipient in a repository secret (`AGE_RECIPIENT`); keep the private key only in the owner's password manager or secure offline storage. Backups cannot be recovered without it.
-- A **private** R2 bucket with versioning enabled. Never make it public and never put a bucket URL in a `NEXT_PUBLIC_*` variable.
-- A Cloudflare API token scoped to the account with **Account → R2:Edit** (object read/write/delete/list). The token is a repository secret only.
+- A **private** Supabase Storage bucket named `backups` (created by the `20261202000002_backup_storage` migration). Never make it public and never expose it through a `NEXT_PUBLIC_*` variable.
+- The Supabase service-role key, used only by the CI backup job to upload, list and delete objects in that private bucket. It is a repository secret only and never reaches the Worker runtime.
 - Docker and the local Supabase stack (`npm run db:start`) for restore verification.
 - For verification, a disposable database on a **different host/port** from production. The scripts refuse to restore when `VERIFY_DB_URL` and `SUPABASE_DB_URL` point at the same server.
 
@@ -17,15 +17,15 @@ This guide covers the Phase 8 backup tooling for the same stack described in [`d
 
 Store all values in GitHub repository secrets or in the owner's local shell. Do not commit them, add them to `wrangler.jsonc`, or set them as Worker secrets.
 
-| Variable                | Required for           | Purpose                                                                 |
-| ----------------------- | ---------------------- | ----------------------------------------------------------------------- |
-| `SUPABASE_DB_URL`       | backup, verify         | Production connection string. `DATABASE_URL` is accepted as a fallback. |
-| `AGE_RECIPIENT`         | backup                 | age public key (`age1...`) used as the encryption recipient.            |
-| `R2_BUCKET`             | all scripts            | Name of the private backup bucket.                                      |
-| `CLOUDFLARE_ACCOUNT_ID` | all scripts            | Cloudflare account that owns the bucket.                                |
-| `CLOUDFLARE_API_TOKEN`  | all scripts            | Token with R2 object read/write/delete permissions.                     |
-| `AGE_PRIVATE_KEY_FILE`  | verify, manual restore | Path to a `chmod 600` file containing the age private key.              |
-| `VERIFY_DB_URL`         | verify                 | Connection string for the disposable verification database.             |
+| Variable                    | Required for           | Purpose                                                                 |
+| --------------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `SUPABASE_DB_URL`           | backup, verify         | Production connection string. `DATABASE_URL` is accepted as a fallback. |
+| `AGE_RECIPIENT`             | backup                 | age public key (`age1...`) used as the encryption recipient.            |
+| `SUPABASE_URL`              | all scripts            | Supabase project URL that owns the private `backups` bucket.            |
+| `SUPABASE_SERVICE_ROLE_KEY` | all scripts            | Service-role key used to read/write the private backup bucket.          |
+| `BACKUP_BUCKET`             | optional               | Bucket name; defaults to `backups`.                                     |
+| `AGE_PRIVATE_KEY_FILE`      | verify, manual restore | Path to a `chmod 600` file containing the age private key.              |
+| `VERIFY_DB_URL`             | verify                 | Connection string for the disposable verification database.             |
 
 The scripts pass database credentials to libpq through `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`/`PGDATABASE` rather than command-line arguments, and redact known secret values from any error output. They never echo connection strings or tokens.
 
@@ -43,7 +43,7 @@ Each run:
 1. Creates a temporary directory under `/tmp/opencode` (or the OS temp dir).
 2. Runs `pg_dump --format=custom --no-owner --no-privileges` against the whole database, including Auth/Storage schemas.
 3. Encrypts with `age -r "$AGE_RECIPIENT"`.
-4. Uploads to `<bucket>/daily/<YYYY-MM-DD>.dump.age` (or `monthly/<YYYY-MM>.dump.age`) via Wrangler with `--remote`.
+4. Uploads to `<bucket>/daily/<YYYY-MM-DD>.dump.age` (or `monthly/<YYYY-MM>.dump.age`) through the Supabase Storage API using the service-role key.
 5. Removes all temporary files in a `finally` block.
 
 Only non-sensitive progress lines are printed; a missing variable fails with exit code 1 before anything runs. A successful job does **not** mean the dump is restorable — see verification below.
@@ -57,7 +57,7 @@ npm run backup:prune               # delete expired keys
 npm run backup:prune -- --dry-run  # list what would be deleted
 ```
 
-Pruning lists objects through the Cloudflare REST API (`accounts/:id/r2/buckets/:bucket/objects`, following every cursor) and accepts only keys shaped like `daily/YYYY-MM-DD.dump.age` or `monthly/YYYY-MM.dump.age`. This avoids relying on `wrangler r2 object list`, which is unavailable in current Wrangler releases. An unreadable, truncated or unexpected listing is a hard failure (fail closed): no key is deleted. It also refuses to act when the plan would delete every recognised key, and a failed individual delete does not stop the remaining ones. Deletes themselves still use `wrangler r2 object delete`.
+Pruning lists every object in the private `backups` bucket through the Supabase Storage API and accepts only keys shaped like `daily/YYYY-MM-DD.dump.age` or `monthly/YYYY-MM.dump.age`. An unreadable, truncated or unexpected listing is a hard failure (fail closed): no key is deleted. It also refuses to act when the plan would delete every recognised key, and a failed individual delete does not stop the remaining ones.
 
 ## 5. Verifying a backup
 
@@ -80,7 +80,7 @@ Verification downloads the encrypted object, decrypts it, restores it with `pg_r
 
 ```bash
 npm run db:start
-npx wrangler r2 object get "$R2_BUCKET/daily/YYYY-MM-DD.dump.age" --file "$TMPDIR/backup.dump.age" --remote
+npx supabase storage cp "ss:///backups/daily/YYYY-MM-DD.dump.age" "$TMPDIR/backup.dump.age" --remote
 age -d -i "$AGE_PRIVATE_KEY_FILE" -o "$TMPDIR/backup.dump" "$TMPDIR/backup.dump.age"
 
 PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGDATABASE=postgres \
@@ -93,7 +93,7 @@ Do not run `supabase/seed.sql` after a restore; it would overwrite real owner co
 
 ### Into a fresh hosted Supabase project
 
-1. Create a new project and disable public signups, set the site URL/redirects, password policy and TOTP MFA as in [`docs/DEPLOYMENT.md`](DEPLOYMENT.md#1-supabase-project). Do **not** apply migrations from `npm run db:push` first: the dump already contains the schema.
+1. Create a new project and configure Auth (site URL/redirects, password policy, TOTP MFA, and public signup/email confirmation as appropriate) as in [`docs/DEPLOYMENT.md`](DEPLOYMENT.md#1-supabase-project). Do **not** apply migrations from `npm run db:push` first: the dump already contains the schema.
 2. Download and decrypt the chosen object as above.
 3. Restore with the project's direct database connection supplied through `PG*` variables (never in argv or shell history):
 
@@ -104,7 +104,7 @@ Do not run `supabase/seed.sql` after a restore; it would overwrite real owner co
 
 4. Verify with the same table/count queries described in §5 against the new project, then point the app's `NEXT_PUBLIC_SUPABASE_URL` and publishable key at it and redeploy the Worker. Keep the old project until the new one has been checked.
 
-A custom-format dump taken without `--schema` includes the `auth` and `storage` schemas, so Auth users, factors and private storage objects are restored with the application data. Storage object files live in Supabase Storage, not in Postgres: mirror the private `documents` bucket separately to the same encrypted R2 location (with versioning) if you need to restore file contents, not just their metadata.
+A custom-format dump taken without `--schema` includes the `auth` and `storage` schemas, so Auth users, factors and private storage objects are restored with the application data. Storage object files live in Supabase Storage, not in Postgres: mirror the private `documents` bucket separately to the encrypted `backups` location (or another private bucket) if you need to restore file contents, not just their metadata.
 
 ## 7. Post-restore checks
 
@@ -117,7 +117,7 @@ from pg_tables
 where schemaname = 'public'
   and tablename in ('profiles', 'financial_transactions', 'donations', 'properties', 'documents');
 
--- Exactly one active owner, and public signups disabled in Auth settings.
+-- Exactly one active owner. Confirm the Auth signup/confirmation settings match docs/DEPLOYMENT.md.
 select id, email, role, status from public.profiles where role = 'owner';
 
 -- Append-only tables must not grant UPDATE/DELETE to authenticated.
@@ -135,4 +135,4 @@ The first query should report `rowsecurity = true` for every table; the second s
 1. Generate a new age keypair: `age-keygen -o new-key.txt` (store the private file with `chmod 600` outside the repository).
 2. Add the new public recipient as a repository secret and set `AGE_RECIPIENT` to it; future backups use the new key.
 3. Keep the old private key available until every backup you still want to restore has been re-encrypted: decrypt with the old key, encrypt with the new recipient, and upload under a new key. Do not overwrite an object you may still need for rollback.
-4. Rotate `CLOUDFLARE_API_TOKEN` and the database password in their providers when they may have been exposed. Never commit replacement values or add them to `.env.example`.
+4. Rotate the Supabase database password and service-role key in their providers when they may have been exposed. Never commit replacement values or add them to `.env.example`.

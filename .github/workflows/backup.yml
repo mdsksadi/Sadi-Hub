@@ -24,17 +24,27 @@ jobs:
     timeout-minutes: 45
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_BUCKET: backups
       AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       VERIFY_DB_URL: ${{ secrets.VERIFY_DB_URL }}
       AGE_PRIVATE_KEY: ${{ secrets.AGE_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install backup client tools
-        run: sudo apt-get update && sudo apt-get install -y age postgresql-client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age curl ca-certificates lsb-release
+          # Supabase runs PostgreSQL 17; an older pg_dump refuses to dump it.
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
 
       - uses: actions/setup-node@v4
         with:
@@ -57,10 +67,8 @@ jobs:
           fi
 
       - name: Create encrypted backup
+        id: backup
         run: npm run backup -- ${{ steps.mode.outputs.flags }}
-
-      - name: Prune expired backups
-        run: npm run backup:prune
 
       - name: Write verification key to a private temp file
         if: env.VERIFY_DB_URL != '' && env.AGE_PRIVATE_KEY != ''
@@ -69,6 +77,22 @@ jobs:
           printf '%s\n' "$AGE_PRIVATE_KEY" > "$RUNNER_TEMP/age-backup.key"
           echo "AGE_PRIVATE_KEY_FILE=$RUNNER_TEMP/age-backup.key" >> "$GITHUB_ENV"
 
+      # Verify before pruning so a broken new dump cannot trigger deletion of
+      # the older recoverable backups.
       - name: Verify backup by restoring to a disposable database
         if: env.VERIFY_DB_URL != '' && env.AGE_PRIVATE_KEY != ''
-        run: npm run backup:verify
+        env:
+          BACKUP_KEY: ${{ steps.backup.outputs.key }}
+        run: |
+          if [ -n "$BACKUP_KEY" ]; then
+            npm run backup:verify -- --key "$BACKUP_KEY"
+          else
+            npm run backup:verify
+          fi
+
+      - name: Prune expired backups
+        run: npm run backup:prune
+
+      - name: Remove verification key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-backup.key"

@@ -70,20 +70,20 @@ Open <http://127.0.0.1:3000>. The seeded owner signs in at `/admin/login`. On fi
 
 ### Environment variables
 
-| Variable                                                     | Required        | Purpose                                                            |
-| ------------------------------------------------------------ | --------------- | ------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SITE_URL`                                       | Yes             | Canonical URLs, sitemap, Open Graph                                |
-| `NEXT_PUBLIC_SUPABASE_URL`                                   | Yes             | Supabase project URL                                               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`                       | Yes             | Browser/server publishable key                                     |
-| `RESEND_API_KEY`                                             | No              | Emails contact submissions via Resend                              |
-| `CONTACT_TO_EMAIL`                                           | No              | Contact-form recipient; defaults to `mdsksadi2@gmail.com`          |
-| `CONTACT_FROM_EMAIL`                                         | No              | Verified Resend sender; defaults to `onboarding@resend.dev`        |
-| `CONTACT_WEBHOOK_URL`                                        | No              | Fallback receiver if Resend is not configured                      |
-| `SUPABASE_SERVICE_ROLE_KEY`                                  | CI/backups/cron | Never used by application runtime or client bundles                |
-| `SUPABASE_DB_URL`, `VERIFY_DB_URL`                           | Backups only    | Source and disposable verification databases for `pg_dump`/restore |
-| `AGE_RECIPIENT`, `AGE_PRIVATE_KEY_FILE`                      | Backups only    | age public recipient and private key file for encrypted backups    |
-| `R2_BUCKET`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Backups only    | Private R2 destination for encrypted backups                       |
-| `SUPABASE_URL`                                               | Cron only       | GitHub secret used by the scheduled publishing workflow            |
+| Variable                                | Required        | Purpose                                                            |
+| --------------------------------------- | --------------- | ------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SITE_URL`                  | Yes             | Canonical URLs, sitemap, Open Graph                                |
+| `NEXT_PUBLIC_SUPABASE_URL`              | Yes             | Supabase project URL                                               |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`  | Yes             | Browser/server publishable key                                     |
+| `RESEND_API_KEY`                        | No              | Emails contact submissions via Resend                              |
+| `CONTACT_TO_EMAIL`                      | No              | Contact-form recipient; defaults to `mdsksadi2@gmail.com`          |
+| `CONTACT_FROM_EMAIL`                    | No              | Verified Resend sender; defaults to `onboarding@resend.dev`        |
+| `CONTACT_WEBHOOK_URL`                   | No              | Fallback receiver if Resend is not configured                      |
+| `SUPABASE_SERVICE_ROLE_KEY`             | CI/backups/cron | Never used by application runtime or client bundles                |
+| `SUPABASE_DB_URL`, `VERIFY_DB_URL`      | Backups only    | Source and disposable verification databases for `pg_dump`/restore |
+| `AGE_RECIPIENT`, `AGE_PRIVATE_KEY_FILE` | Backups only    | age public recipient and private key file for encrypted backups    |
+| `BACKUP_BUCKET`, `SUPABASE_URL`         | Backups only    | Private Supabase Storage destination for encrypted backups         |
+| `SUPABASE_URL`                          | Cron only       | GitHub secret used by the scheduled publishing workflow            |
 
 `NEXT_PUBLIC_*` values are inlined during `next build`. Set them in `.env.local` or in the CI build environment before `npm run build` / `npm run cf:build`; the `vars` block in `wrangler.jsonc` is not a substitute for build-time public env values.
 

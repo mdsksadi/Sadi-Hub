@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { isBackupKey, selectVerificationKey } from "./lib/backup-keys.mjs";
+import { createBackupStorage } from "./lib/supabase-backup-storage.mjs";
 
 /**
  * Restore an encrypted backup into a disposable verification database and
@@ -15,9 +17,8 @@ const missing = [
   !productionUrl && "SUPABASE_DB_URL (or DATABASE_URL)",
   !verifyUrl && "VERIFY_DB_URL",
   !process.env.AGE_PRIVATE_KEY_FILE && "AGE_PRIVATE_KEY_FILE",
-  !process.env.R2_BUCKET && "R2_BUCKET",
-  !process.env.CLOUDFLARE_ACCOUNT_ID && "CLOUDFLARE_ACCOUNT_ID",
-  !process.env.CLOUDFLARE_API_TOKEN && "CLOUDFLARE_API_TOKEN",
+  !process.env.SUPABASE_URL && "SUPABASE_URL",
+  !process.env.SUPABASE_SERVICE_ROLE_KEY && "SUPABASE_SERVICE_ROLE_KEY",
 ].filter(Boolean);
 if (missing.length > 0) {
   console.error(`Verification not started. Missing: ${missing.join(", ")}.`);
@@ -52,9 +53,7 @@ if (target(production) === target(verify)) {
 
 const keyArg = process.argv.findIndex((arg) => arg === "--key");
 const requestedKey = keyArg >= 0 ? process.argv[keyArg + 1] : null;
-const VALID_KEY =
-  /^(?:daily\/\d{4}-\d{2}-\d{2}|monthly\/\d{4}-\d{2})\.dump\.age$/;
-if (keyArg >= 0 && (!requestedKey || !VALID_KEY.test(requestedKey))) {
+if (keyArg >= 0 && (!requestedKey || !isBackupKey(requestedKey))) {
   console.error(
     "Verification not started. --key must be a recognised backup key.",
   );
@@ -66,7 +65,7 @@ const secrets = [
   verifyUrl,
   decodeURIComponent(production.password),
   decodeURIComponent(verify.password),
-  process.env.CLOUDFLARE_API_TOKEN,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
 ].filter((value) => typeof value === "string" && value.length > 3);
 
 function safeDetail(output) {
@@ -106,7 +105,6 @@ function pgEnvironment(urlString) {
   return env;
 }
 
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 const tempBase = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir();
 let tempDir;
 
@@ -114,79 +112,30 @@ try {
   tempDir = mkdtempSync(path.join(tempBase, "sadi-hub-verify-"));
   const encryptedPath = path.join(tempDir, "download.dump.age");
   const dumpPath = path.join(tempDir, "dump.custom");
+  const storage = createBackupStorage({
+    url: process.env.SUPABASE_URL,
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  });
 
   let key = requestedKey;
   if (!key) {
-    // Current Wrangler versions have no `r2 object list`; use the REST API and
-    // follow every cursor so "latest" is never chosen from a partial listing.
-    const base = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/r2/buckets/${encodeURIComponent(process.env.R2_BUCKET)}/objects`;
-    const daily = [];
-    let cursor = null;
-    let pages = 0;
-    do {
-      if (++pages > 1000) {
-        throw new Error(
-          "R2 listing exceeded the page limit; refusing to guess a backup.",
-        );
-      }
-      const url = new URL(base);
-      url.searchParams.set("maxKeys", "1000");
-      if (cursor) url.searchParams.set("cursor", cursor);
-      let payload;
-      try {
-        const response = await fetch(url, {
-          headers: {
-            Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-          },
-        });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        payload = await response.json();
-      } catch (error) {
-        throw new Error(
-          `Could not list R2 objects (${safeDetail(error?.message ?? error)}); refusing to guess a backup.`,
-        );
-      }
-      if (
-        payload?.success !== true ||
-        !payload.result ||
-        !Array.isArray(payload.result.objects)
-      ) {
-        throw new Error(
-          "R2 listing response was malformed; refusing to guess a backup.",
-        );
-      }
-      for (const entry of payload.result.objects) {
-        if (
-          typeof entry?.key === "string" &&
-          VALID_KEY.test(entry.key) &&
-          entry.key.startsWith("daily/")
-        ) {
-          daily.push(entry.key);
-        }
-      }
-      cursor = payload.result.truncated ? payload.result.cursor : null;
-      if (payload.result.truncated && !cursor) {
-        throw new Error(
-          "R2 listing was truncated without a cursor; refusing to guess a backup.",
-        );
-      }
-    } while (cursor);
-    daily.sort();
-    key = daily.at(-1);
-    if (!key) throw new Error("No daily backup was found to verify.");
+    let keys;
+    try {
+      keys = await storage.listKeys();
+    } catch (error) {
+      throw new Error(
+        `Could not list backups (${safeDetail(error?.message ?? error)}); refusing to guess a backup.`,
+      );
+    }
+
+    // Prefer the newest daily backup, but fall back to monthly when only
+    // monthly keys exist (for example immediately after the first month).
+    key = selectVerificationKey(keys);
+    if (!key) throw new Error("No backup was found to verify.");
   }
 
   console.log(`Downloading backup ${key}...`);
-  run(npx, [
-    "wrangler",
-    "r2",
-    "object",
-    "get",
-    `${process.env.R2_BUCKET}/${key}`,
-    "--file",
-    encryptedPath,
-    "--remote",
-  ]);
+  writeFileSync(encryptedPath, await storage.download(key));
 
   console.log("Decrypting and restoring into the verification database...");
   run("age", [
