@@ -4,9 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import type {
   BlogCategoryInput,
   BlogTagInput,
+  CommentInput,
   PostInput,
   WriterPostInput,
 } from "@/lib/validation/schemas";
+import type { CommentStatus } from "../../../types/supabase";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set([
@@ -187,6 +189,47 @@ export async function saveBlogTag(
         .eq("owner_id", ownerId)
     : await supabase.from("blog_tags").insert({ ...row, owner_id: ownerId });
   if (result.error) throw result.error;
+}
+
+/** Public submission. RLS only accepts pending rows on live published posts. */
+export async function createComment(input: CommentInput): Promise<void> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const { error } = await supabase.from("post_comments").insert({
+    post_id: input.postId,
+    author_name: input.name,
+    body: input.body,
+    status: "pending",
+  });
+  if (error) throw error;
+}
+
+/** Owner-only moderation. RLS limits updates to the active owner. */
+export async function setCommentStatus(
+  id: string,
+  status: CommentStatus,
+): Promise<void> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const { error } = await supabase
+    .from("post_comments")
+    .update({
+      status,
+      moderated_at: status === "pending" ? null : new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+/** Owner-only removal of a comment (including approved comments). */
+export async function deleteComment(id: string): Promise<void> {
+  const supabase = await requireClient();
+  if (!supabase) throw new Error("Supabase is not configured.");
+
+  const { error } = await supabase.from("post_comments").delete().eq("id", id);
+  if (error) throw error;
 }
 
 export async function publishDuePosts(): Promise<number> {

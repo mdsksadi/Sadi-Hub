@@ -4,20 +4,25 @@ This document describes the Supabase schema implemented by the migrations in `su
 
 ## Files
 
-| File                                                        | Purpose                                                                                                                                   |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `supabase/migrations/20261124000001_foundation.sql`         | Profiles, settings, audit logs, currencies, exchange rates, owner helpers, RLS, storage buckets/policies                                  |
-| `supabase/migrations/20261124000002_portfolio.sql`          | Portfolio tables, indexes, RLS policies, updated-at triggers                                                                              |
-| `supabase/migrations/20261124000003_blog.sql`               | Blog taxonomies, posts, tags, scheduled publishing RPC, RLS                                                                               |
-| `supabase/migrations/20261125000001_finance.sql`            | Accounts, finance categories, append-only ledger, transfers, rate/reporting helpers, balance/cashflow views, income/expense/transfer RPCs |
-| `supabase/migrations/20261125000002_lending.sql`            | Contacts, loans given/taken, repayments, overpayment trigger, status/contact views, lending RPCs                                          |
-| `supabase/migrations/20261125000003_donations.sql`          | Donation categories, immutable donations, corrections, recipient summary view, donation RPCs                                              |
-| `supabase/migrations/20261126000001_property_documents.sql` | Properties, ownership shares and total trigger, append-only valuations, unit conversions, document registry and owner-path validation     |
-| `supabase/migrations/20261126000002_reporting.sql`          | Safe rate lookup, `net_worth_at()`/`net_worth_v`, owner dashboard summary RPC, service-role cron publisher                                |
-| `supabase/seed.sql`                                         | **Local only** placeholder owner, content, accounts, contacts and inverse seed rate                                                       |
-| `supabase/config.toml`                                      | Local CLI settings: public writer signups, 12-character passwords, TOTP enabled                                                           |
-| `d1/migrations/0001_revalidations.sql`                      | Optional D1 tag-cache schema retained for a future ISR setup; not deployed in the current free-tier configuration                         |
-| `types/supabase.ts`                                         | Hand-maintained Phase 1–6 types; CI applies migrations and smoke-checks the schema and grants                                             |
+| File                                                                 | Purpose                                                                                                                                   |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/migrations/20261124000001_foundation.sql`                  | Profiles, settings, audit logs, currencies, exchange rates, owner helpers, RLS, storage buckets/policies                                  |
+| `supabase/migrations/20261124000002_portfolio.sql`                   | Portfolio tables, indexes, RLS policies, updated-at triggers                                                                              |
+| `supabase/migrations/20261124000003_blog.sql`                        | Blog taxonomies, posts, tags, scheduled publishing RPC, RLS                                                                               |
+| `supabase/migrations/20261125000001_finance.sql`                     | Accounts, finance categories, append-only ledger, transfers, rate/reporting helpers, balance/cashflow views, income/expense/transfer RPCs |
+| `supabase/migrations/20261125000002_lending.sql`                     | Contacts, loans given/taken, repayments, overpayment trigger, status/contact views, lending RPCs                                          |
+| `supabase/migrations/20261125000003_donations.sql`                   | Donation categories, immutable donations, corrections, recipient summary view, donation RPCs                                              |
+| `supabase/migrations/20261126000001_property_documents.sql`          | Properties, ownership shares and total trigger, append-only valuations, unit conversions, document registry and owner-path validation     |
+| `supabase/migrations/20261126000002_reporting.sql`                   | Safe rate lookup, `net_worth_at()`/`net_worth_v`, owner dashboard summary RPC, service-role cron publisher                                |
+| `supabase/migrations/20261127000001_post_translations.sql`           | Optional English title, excerpt and Markdown body columns for the article language toggle                                                 |
+| `supabase/migrations/20261201000001_writer_accounts.sql`             | Writer role, public byline view, writer submission/approval policies and owner publishing workflow                                        |
+| `supabase/migrations/20261202000001_fix_publish_cron_role_check.sql` | Service-role check fix so the scheduled-post cron RPC accepts PostgREST JWTs                                                              |
+| `supabase/migrations/20261202000002_backup_storage.sql`              | Private `backups` storage bucket for encrypted nightly backups                                                                            |
+| `supabase/migrations/20261203000001_blog_comments.sql`               | Moderated reader comments, public pending-only submissions, approved-comment reads, owner moderation RLS                                  |
+| `supabase/seed.sql`                                                  | **Local only** placeholder owner, content, accounts, contacts and inverse seed rate                                                       |
+| `supabase/config.toml`                                               | Local CLI settings: public writer signups, 12-character passwords, TOTP enabled                                                           |
+| `d1/migrations/0001_revalidations.sql`                               | Optional D1 tag-cache schema retained for a future ISR setup; not deployed in the current free-tier configuration                         |
+| `types/supabase.ts`                                                  | Hand-maintained Phase 1–6 types; CI applies migrations and smoke-checks the schema and grants                                             |
 
 ## Identity and public content
 
@@ -27,6 +32,7 @@ This document describes the Supabase schema implemented by the migrations in `su
 - `currencies` is seeded with EUR and BDT. `exchange_rates` rows are immutable once recorded and are looked up by `effective_date`, including an inverse fallback, so historical translations cannot drift.
 - Portfolio tables and `posts` expose only published/non-archived rows to anonymous readers; blog posts also require `published_at <= now()`.
 - Blog writer posts keep `posts.owner_id` set to the site owner so existing tenant queries and moderation keep working, while `posts.author_id` records the writer. Writers may insert/update/delete only their own `draft` or `pending` posts and can never set `published`, `scheduled`, `is_featured`, or a tenant other than `site_owner_id()`. The owner approves from `/admin/blog`, which stamps `reviewed_at` and publishes; a changes request returns the post to `draft` with `review_note`.
+- `post_comments` stores reader comments. Anonymous and signed-in readers may insert only `pending` rows on live published posts; only `approved` rows are publicly readable, and the owner can read, approve, reject or delete every row from `/admin/blog/comments`.
 - `public.get_resume_path()` is a narrowly scoped `SECURITY DEFINER` RPC used by `/api/resume`; the matching `storage.objects` policy allows that exact object and nothing else in the private bucket.
 
 ## Financial core
@@ -102,6 +108,7 @@ Every financial RPC is `SECURITY INVOKER`, so RLS applies. It locks affected row
 | `public_author_profiles_v`               | SELECT active owner/writer bylines    | SELECT                                                       | SELECT                                                |
 | `profiles`, `user_settings`              | none                                  | writer SELECT/UPDATE own public fields; `user_settings` none | ALL for own row                                       |
 | `posts` writer policies                  | none                                  | own `draft`/`pending` only                                   | owner moderation/approval for every tenant row        |
+| `post_comments`                          | SELECT approved; INSERT pending       | same                                                         | ALL moderation                                        |
 | `audit_logs`                             | none                                  | none                                                         | SELECT only                                           |
 | `currencies`, `exchange_rates`           | currencies SELECT                     | currencies/rates SELECT                                      | rates SELECT/INSERT; currencies ALL with owner checks |
 | Portfolio/blog tables                    | SELECT published, non-archived rows   | same                                                         | ALL for own rows                                      |

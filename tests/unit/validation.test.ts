@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  commentSchema,
   contactSchema,
   projectSchema,
   writerPostSchema,
@@ -28,6 +29,31 @@ describe("contact validation", () => {
         message: "This is a sufficiently long message.",
         website: "https://spam.example",
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("blog comment validation", () => {
+  const base = {
+    postId: "00000000-0000-4000-8000-000000000001",
+    name: "Jane Reader",
+    body: "A thoughtful comment.",
+    website: "",
+  };
+
+  it("accepts a valid comment", () => {
+    expect(commentSchema.safeParse(base).success).toBe(true);
+  });
+
+  it("rejects short names, empty bodies, invalid post ids and honeypots", () => {
+    expect(commentSchema.safeParse({ ...base, name: "J" }).success).toBe(false);
+    expect(commentSchema.safeParse({ ...base, body: " " }).success).toBe(false);
+    expect(commentSchema.safeParse({ ...base, postId: "post-1" }).success).toBe(
+      false,
+    );
+    expect(
+      commentSchema.safeParse({ ...base, website: "https://spam.example" })
+        .success,
     ).toBe(false);
   });
 });

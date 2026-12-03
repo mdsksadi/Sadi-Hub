@@ -100,6 +100,7 @@ For a preview deployment, change the `name` and `workers.dev` route in `wrangler
 - [ ] `/admin/dashboard` redirects unauthenticated visitors to `/admin/login`.
 - [ ] `/blog/signup` creates a writer account; `/blog/write` redirects unauthenticated visitors to `/blog/login` and does not require MFA.
 - [ ] A writer submission appears under “Waiting for review” at `/admin/blog` and stays invisible on `/blog` until approved; approved posts show the writer's name and photo.
+- [ ] A reader comment posts from an article and stays hidden until approved at `/admin/blog/comments`; share buttons and copy-link work on a published post.
 - [ ] The owner's avatar upload at `/admin/profile` replaces the photo shown on the home page and blog bylines.
 - [ ] A new owner is redirected from `/admin/login` to `/mfa/setup` and cannot reach `/admin/*` before verification.
 - [ ] Password sign-in without a verified TOTP factor cannot access `/admin/*`.

@@ -4,6 +4,7 @@ import type {
   BlogCategory,
   BlogTag,
   Post,
+  PostComment,
   PostDetail,
   PublicAuthor,
 } from "../../../types/supabase";
@@ -122,6 +123,81 @@ export async function getPublishedPostBySlug(
     .maybeSingle();
   if (error) await logDataError("published_post", error.message);
   return (data ?? null) as unknown as PostDetail | null;
+}
+
+/** Approved comments for one live post, oldest first. */
+export async function getApprovedComments(
+  postId: string,
+): Promise<PostComment[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("post_comments")
+    .select("*")
+    .eq("post_id", postId)
+    .eq("status", "approved")
+    .order("created_at", { ascending: true });
+  if (error) await logDataError("approved_comments", error.message);
+  return (data ?? []) as PostComment[];
+}
+
+export type OwnerComment = PostComment & {
+  post_title: string;
+  post_slug: string;
+};
+
+/** Every comment on the owner's posts, newest first, for moderation. */
+export async function getOwnerComments(
+  ownerId: string,
+): Promise<OwnerComment[]> {
+  const supabase = await createClient();
+  if (!supabase) return [];
+
+  const { data: posts, error: postError } = await supabase
+    .from("posts")
+    .select("id, title, slug")
+    .eq("owner_id", ownerId);
+  if (postError) {
+    await logDataError("comment_posts", postError.message);
+    return [];
+  }
+
+  const postById = new Map((posts ?? []).map((post) => [post.id, post]));
+  if (postById.size === 0) return [];
+
+  const { data, error } = await supabase
+    .from("post_comments")
+    .select("*")
+    .in("post_id", [...postById.keys()])
+    .order("created_at", { ascending: false });
+  if (error) {
+    await logDataError("owner_comments", error.message);
+    return [];
+  }
+
+  return (data ?? []).flatMap((comment) => {
+    const post = postById.get(comment.post_id);
+    if (!post) return [];
+    return [
+      {
+        ...(comment as PostComment),
+        post_title: post.title,
+        post_slug: post.slug,
+      },
+    ];
+  });
+}
+
+/** Owner-only badge for the blog moderation link. */
+export async function getPendingCommentCount(): Promise<number> {
+  const supabase = await createClient();
+  if (!supabase) return 0;
+  const { count, error } = await supabase
+    .from("post_comments")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  if (error) await logDataError("pending_comment_count", error.message);
+  return count ?? 0;
 }
 
 export async function getPublishedPostEntries(): Promise<

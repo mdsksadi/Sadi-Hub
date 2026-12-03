@@ -318,6 +318,25 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      post_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_name: string;
+          body: string;
+          status: "pending" | "approved" | "rejected";
+          moderated_at: string | null;
+        } & Timestamps;
+        Insert: Partial<
+          Database["public"]["Tables"]["post_comments"]["Row"]
+        > & {
+          post_id: string;
+          author_name: string;
+          body: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["post_comments"]["Row"]>;
+        Relationships: [];
+      };
       contacts: {
         Row: Owned &
           Timestamps & {
@@ -1171,6 +1190,8 @@ export type BlogTag = Database["public"]["Tables"]["blog_tags"]["Row"];
 export type Post = Database["public"]["Tables"]["posts"]["Row"];
 export type PostTag = Database["public"]["Tables"]["post_tags"]["Row"];
 export type PostStatus = Post["status"];
+export type PostComment = Database["public"]["Tables"]["post_comments"]["Row"];
+export type CommentStatus = PostComment["status"];
 
 export type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 export type Account = Database["public"]["Tables"]["accounts"]["Row"];

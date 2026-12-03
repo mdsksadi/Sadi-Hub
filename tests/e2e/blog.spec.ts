@@ -43,6 +43,41 @@ test.describe("blog", () => {
     expect(bodyText).toContain("modular monolith");
   });
 
+  test("article exposes social sharing controls", async ({ page }) => {
+    await page.goto("/blog/building-sadi-hub");
+
+    const share = page.getByRole("group", { name: "Share this post" });
+    await expect(share).toBeVisible();
+    await expect(
+      share.getByRole("button", { name: "Copy link" }),
+    ).toBeVisible();
+    await expect(
+      share.getByRole("link", { name: "Share on X" }),
+    ).toHaveAttribute("href", /twitter\.com\/intent\/tweet/);
+    await expect(
+      share.getByRole("link", { name: "Share on Facebook" }),
+    ).toHaveAttribute("href", /facebook\.com\/sharer/);
+  });
+
+  test("reader can submit a comment for moderation", async ({ page }) => {
+    await page.goto("/blog/building-sadi-hub");
+
+    const comments = page.locator("#comments");
+    await expect(
+      comments.getByRole("heading", { name: "Leave a comment" }),
+    ).toBeVisible();
+    await comments.getByLabel("Name", { exact: true }).fill("Test Reader");
+    await comments
+      .getByLabel("Comment", { exact: true })
+      .fill("Thanks for the useful write-up.");
+    await comments.getByRole("button", { name: "Post comment" }).click();
+
+    await expect(comments.getByRole("status")).toContainText(
+      "will appear after it is reviewed",
+      { timeout: 15_000 },
+    );
+  });
+
   test("article switches to its English translation", async ({ page }) => {
     await page.goto("/blog/building-sadi-hub");
     await page

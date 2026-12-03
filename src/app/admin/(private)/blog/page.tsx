@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 import {
   BlogTaxonomy,
@@ -9,7 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
 import { requireOwner } from "@/lib/auth/owner";
-import { getOwnerBlog, getPublicAuthors } from "@/lib/data/blog";
+import {
+  getOwnerBlog,
+  getPendingCommentCount,
+  getPublicAuthors,
+} from "@/lib/data/blog";
 import {
   formatReadingTime,
   isArchived,
@@ -53,7 +58,10 @@ function displayDate(value: string | null): string {
 
 export default async function AdminBlogPage() {
   const owner = await requireOwner();
-  const { posts, categories, tags } = await getOwnerBlog(owner.userId);
+  const [{ posts, categories, tags }, pendingComments] = await Promise.all([
+    getOwnerBlog(owner.userId),
+    getPendingCommentCount(),
+  ]);
   const pending = posts.filter((post) => post.status === "pending");
   const authors = await getPublicAuthors([
     ...new Set(posts.map((post) => post.author_id)),
@@ -73,6 +81,17 @@ export default async function AdminBlogPage() {
       <div className="flex flex-wrap items-center gap-3">
         <Button asChild>
           <Link href="/admin/blog/new">New post</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href="/admin/blog/comments">
+            <MessageSquare className="h-4 w-4" />
+            Comments
+            {pendingComments > 0 && (
+              <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs">
+                {pendingComments}
+              </span>
+            )}
+          </Link>
         </Button>
         <PublishDueButton />
       </div>

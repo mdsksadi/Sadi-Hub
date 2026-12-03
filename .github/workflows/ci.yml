@@ -107,6 +107,7 @@ jobs:
               'exchange_rates', 'portfolio_projects', 'experiences',
               'education', 'skills', 'certifications', 'social_links',
               'blog_categories', 'blog_tags', 'posts', 'post_tags',
+              'post_comments',
               'accounts', 'finance_categories', 'financial_transactions',
               'account_transfers', 'contacts', 'loans_given',
               'loan_given_repayments', 'loans_taken', 'loan_taken_repayments',
@@ -172,6 +173,24 @@ jobs:
               or has_table_privilege('anon', 'public.portfolio_projects', 'INSERT')
             then
               raise exception 'Anonymous role has a private write/read grant';
+            end if;
+
+            if not has_table_privilege('anon', 'public.post_comments', 'INSERT')
+              or has_table_privilege('anon', 'public.post_comments', 'UPDATE')
+              or has_table_privilege('anon', 'public.post_comments', 'DELETE')
+            then
+              raise exception 'Anonymous comment grants are not pending-insert-only';
+            end if;
+
+            if not exists (
+              select 1
+              from pg_policies
+              where schemaname = 'public'
+                and tablename = 'post_comments'
+                and policyname = 'post_comments_public_read'
+                and qual like '%approved%'
+            ) then
+              raise exception 'Approved-comment read policy is missing';
             end if;
 
             if not has_table_privilege('authenticated', 'public.audit_logs', 'SELECT') then

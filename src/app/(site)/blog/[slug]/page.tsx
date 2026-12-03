@@ -4,11 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AuthorByline } from "@/components/blog/author-byline";
+import { BlogComments } from "@/components/blog/comments";
 import { LocalizedPost } from "@/components/blog/localized-post";
+import { ShareBar } from "@/components/blog/share-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  getApprovedComments,
   getPublicAuthors,
   getPublishedPostBySlug,
   getRelatedPosts,
@@ -43,10 +46,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article",
+      siteName: "Sadi Hub",
       title,
       description,
       url,
       publishedTime: post.published_at ?? undefined,
+      images: cover ? [cover] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
       images: cover ? [cover] : undefined,
     },
   };
@@ -57,8 +67,11 @@ export default async function BlogPostPage({ params }: Props) {
   const post = await getPublishedPostBySlug(slug);
   if (!post) notFound();
 
-  const related = await getRelatedPosts(post);
-  const [author] = await getPublicAuthors([post.author_id]);
+  const [related, comments, [author]] = await Promise.all([
+    getRelatedPosts(post),
+    getApprovedComments(post.id),
+    getPublicAuthors([post.author_id]),
+  ]);
   const cover = publicObjectUrl(PUBLIC_BUCKET, post.cover_path);
   const description =
     post.seo_description ||
@@ -150,8 +163,12 @@ export default async function BlogPostPage({ params }: Props) {
               priority
             />
           )}
+
+          <ShareBar url={url} title={post.title} description={description} />
         </div>
       </LocalizedPost>
+
+      <BlogComments postId={post.id} comments={comments} />
 
       {related.length > 0 && (
         <section className="border-border/70 space-y-5 border-t pt-10">

@@ -14,6 +14,7 @@ This repository implements **all phases (0–8) of [`docs/PLAN.md`](docs/PLAN.md
 - [x] Public navigation: Home, Blog, About (portfolio hub with Experience, Education, Skills, Projects + detail, Resume), Contact
 - [x] Admin dashboard, profile editing, uploads, MFA enrollment, portfolio CRUD
 - [x] Blog CMS: markdown editor, categories, tags, search, draft/publish/schedule, RSS and sitemap
+- [x] Social sharing (native share, copy link, X/Facebook/LinkedIn/WhatsApp/Telegram/email) and moderated reader comments
 - [x] Guest writer accounts: signup/login, own name and photo, cover uploads, owner approval queue
 - [x] Finance core: accounts, categories, append-only ledger, income/expense/transfer RPCs, exchange-rate snapshots, balance and cashflow views
 - [x] Lending and borrowing: contacts, loans, repayments, overpayment guards and status views
@@ -115,7 +116,7 @@ Top-level navigation (in order): `/` (Home), `/blog`, `/about`, `/contact`.
 
 About portfolio hub: `/about` sections `#experience`, `#education`, `#skills`, `#projects`, `#resume`. Standalone deep links remain at `/experience`, `/education`, `/skills`, `/projects`, `/projects/[slug]` and `/resume`; blog posts are at `/blog/[slug]`. Feeds/utilities: `rss.xml`, `sitemap.xml`, `robots.txt`.
 
-Private/setup: `/admin/login`, `/mfa/setup`, `/admin/dashboard`, `/admin/profile`, `/admin/portfolio`, `/admin/blog`, `/admin/finance` (plus `accounts`, `categories`, `transactions`, `transfers`, `contacts`, `lending`, `borrowing`, `donations`, `reports`, `rates`), `/admin/property`, `/admin/property/[id]`, `/admin/documents`, `/admin/audit-logs`, `/admin/settings`.
+Private/setup: `/admin/login`, `/mfa/setup`, `/admin/dashboard`, `/admin/profile`, `/admin/portfolio`, `/admin/blog` (plus `comments`), `/admin/finance` (plus `accounts`, `categories`, `transactions`, `transfers`, `contacts`, `lending`, `borrowing`, `donations`, `reports`, `rates`), `/admin/property`, `/admin/property/[id]`, `/admin/documents`, `/admin/audit-logs`, `/admin/settings`.
 
 Writer accounts: `/blog/signup`, `/blog/login`, `/blog/account` and `/blog/write` (dashboard, new post and per-post editing). Writer pages require a signed-in account but not MFA. Submitted posts stay hidden until the owner approves them from `/admin/blog`.
 
@@ -131,6 +132,7 @@ Admin and setup responses are explicitly `private, no-store`, including redirect
 - Avatars and project images use the public `portfolio` bucket. Resume PDFs use the private `documents` bucket and are streamed through `/api/resume` so raw storage URLs are not rendered into public HTML.
 - Markdown is sanitized with `rehype-sanitize` before rendering. Draft, pending and future-scheduled posts are invisible publicly; due scheduled posts can be published from `/admin/blog`.
 - Guest writers sign up at `/blog/signup` and write at `/blog/write`. Their posts keep the owner as the tenant while `author_id` records the writer, so the owner can moderate every submission without losing the writer's byline. Writers can only create or edit drafts and pending posts; only the owner can publish. Names and photos are shown from `public_author_profiles_v`, which omits emails and private fields.
+- Published posts include a share bar (native share sheet where available, copy link, X, Facebook, LinkedIn, WhatsApp, Telegram and email) and a reader comment form. New comments are stored as `pending` and stay hidden until the owner approves them at `/admin/blog/comments`; only approved comments on live published posts are publicly readable.
 - Every cash movement is written by an atomic `SECURITY INVOKER` RPC into the append-only `financial_transactions` ledger. The owner cannot update or delete ledger, donation, or repayment rows through PostgREST.
 - Accounts keep their original currency. Consolidated figures use snapshotted `exchange_rates` and are labelled as translated; EUR and BDT are never summed directly. If no rate covers a date, the mutation fails until a rate is added under `/admin/finance/rates`.
 - Lending/borrowing repayments check the remaining principal with row locks plus a database trigger. Donations are immutable; corrections create separate ledger rows.

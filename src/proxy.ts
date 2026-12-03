@@ -58,8 +58,9 @@ function hasValidOrigin(request: NextRequest): boolean {
   if (!origin) {
     return request.headers.get("sec-fetch-site") !== "cross-site";
   }
+  const host = request.headers.get("host") ?? request.nextUrl.host;
   try {
-    return new URL(origin).host === request.nextUrl.host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }

@@ -53,6 +53,14 @@ export const contactSchema = z.object({
   website: z.string().max(0), // honeypot: must stay empty
 });
 
+/** Public blog comment. Submissions start pending until the owner approves. */
+export const commentSchema = z.object({
+  postId: z.string().uuid(),
+  name: z.string().trim().min(2).max(80),
+  body: z.string().trim().min(2).max(4000),
+  website: z.string().max(0), // honeypot: must stay empty
+});
+
 export const profileSchema = z.object({
   displayName: z.string().trim().min(1).max(100),
   headline: z.string().trim().max(200),
@@ -231,6 +239,7 @@ export const blogTagSchema = z.object({
     .refine(isValidSlug, "Use lowercase letters, numbers and single hyphens"),
 });
 
+export type CommentInput = z.infer<typeof commentSchema>;
 export type PostInput = z.infer<typeof postSchema>;
 export type WriterPostInput = z.infer<typeof writerPostSchema>;
 export type WriterProfileInput = z.infer<typeof writerProfileSchema>;
