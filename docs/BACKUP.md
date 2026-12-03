@@ -29,6 +29,18 @@ Store all values in GitHub repository secrets or in the owner's local shell. Do 
 
 The scripts pass database credentials to libpq through `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`/`PGDATABASE` rather than command-line arguments, and redact known secret values from any error output. They never echo connection strings or tokens.
 
+### Least-privilege backup role
+
+Do not put the owner's `postgres` password in CI. Create a dedicated login role that can read everything, including rows protected by RLS, but cannot write:
+
+```sql
+create role sadi_backup login password '<generated-password>';
+grant pg_read_all_data to sadi_backup;
+alter role sadi_backup bypassrls;
+```
+
+Set `SUPABASE_DB_URL` to that role through the pooler, for example `postgresql://sadi_backup.<project-ref>:<password>@<region>.pooler.supabase.com:5432/postgres?sslmode=require`. Verify with `select count(*) from public.profiles`; without `bypassrls` the count is silently `0` because RLS hides every row. Rotate the role's password like any other credential, and delete the role if it is no longer used.
+
 ## 3. Creating a backup
 
 The scheduled workflow runs at 03:17 UTC and on `workflow_dispatch`:
